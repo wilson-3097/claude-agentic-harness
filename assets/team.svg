@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" role="img" aria-label="You call code-reviewer once; it spawns scouts, lenses, verifier, judge and implementer by itself while you keep working">
+<defs>
+<style>
+text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;text-anchor:middle}
+.hub{fill:#312e81;stroke:#a5b4fc;stroke-width:2.5}
+.a{fill:#1e293b;stroke:#6366f1;stroke-width:2;animation:p 8s infinite}
+.t{fill:#e0e7ff;font-size:15px;font-weight:700}
+.m{fill:#94a3b8;font-size:11.5px}
+.ln{stroke:#475569;stroke-width:1.5;stroke-dasharray:4 5;fill:none}
+.you{fill:#0c4a6e;stroke:#38bdf8;stroke-width:2}
+@keyframes p{0%,14%,100%{fill:#1e293b}4%,10%{fill:#4338ca}}
+.busy{animation:b 2.4s ease-in-out infinite}
+@keyframes b{0%,100%{opacity:.35}50%{opacity:1}}
+</style></defs>
+<rect width="900" height="330" rx="16" fill="#0f172a"/>
+<rect class="you" x="20" y="130" width="150" height="70" rx="12"/>
+<text class="t" x="95" y="158">You</text><text class="m" x="95" y="178">one call, then</text><text class="m" x="95" y="192">keep working</text>
+<path class="ln" d="M170 165 H300"/>
+<rect class="hub" x="300" y="120" width="170" height="90" rx="14"/>
+<text class="t" x="385" y="158" style="font-size:17px">code-reviewer</text><text class="m" x="385" y="178">plans, spawns, tracks</text><text class="m" x="385" y="194">writes the verdict</text>
+<circle class="busy" cx="455" cy="134" r="5" fill="#34d399"/>
+<g>
+<path class="ln" d="M470 140 L600 50"/><path class="ln" d="M470 150 L600 105"/><path class="ln" d="M470 165 L600 165"/><path class="ln" d="M470 180 L600 225"/><path class="ln" d="M470 192 L600 282"/>
+<rect class="a" x="600" y="28" width="150" height="44" rx="10"/><text class="t" x="675" y="55">review-scout ×2</text>
+<rect class="a" x="600" y="84" width="150" height="44" rx="10" style="animation-delay:1.5s"/><text class="t" x="675" y="111">review-lens ×4</text>
+<rect class="a" x="600" y="143" width="150" height="44" rx="10" style="animation-delay:3s"/><text class="t" x="675" y="170">review-verifier</text>
+<rect class="a" x="600" y="203" width="150" height="44" rx="10" style="animation-delay:4.5s"/><text class="t" x="675" y="230">judge</text>
+<rect class="a" x="600" y="260" width="150" height="44" rx="10" style="animation-delay:6s"/><text class="t" x="675" y="287">implementer</text>
+</g>
+<text class="m" x="825" y="55">haiku</text><text class="m" x="825" y="111">sonnet</text><text class="m" x="825" y="170">opus</text><text class="m" x="825" y="230">you choose</text><text class="m" x="825" y="287">sonnet</text>
+<text class="m" x="385" y="262" style="font-size:12.5px;fill:#cbd5e1">You never call the helpers.</text><text class="m" x="385" y="280" style="font-size:12.5px;fill:#cbd5e1">The reviewer spawns only what the risk calls for.</text>
+</svg>

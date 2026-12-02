@@ -32,6 +32,32 @@ Without this, a thorough review means you re-prompting: "now verify that", "now 
 
 <img src="assets/loop.svg" alt="Animated review loop" width="100%"/>
 
+## 🎯 One entry point: call the reviewer, it runs the crew
+
+You only ever call **`code-reviewer`**. It reads the diff, decides which helpers are worth their tokens, spawns them (scouts, lenses, verifier, judge, implementer), tracks them in a ledger and writes the verdict. You never name a helper or choose a model per step.
+
+<img src="assets/team.svg" alt="You call code-reviewer once; it spawns the rest" width="100%"/>
+
+**And you keep working.** The reviewer runs as a background delegation: start it, carry on with your own task, and use the report when it lands. A small change spawns nothing at all; a risky one fans out only where the risk is.
+
+## 🧭 Let Claude pick the agent and model for you
+
+Add the routing block to your `CLAUDE.md` once and the main session chooses the right agent for ordinary work too:
+
+```bash
+node dist/install.js --claude-md     # adds a marked block to ~/.claude/CLAUDE.md; rest of the file untouched, safe to re-run
+```
+
+| You say | It delegates to | Model tier |
+|---|---|---|
+| "Where is X used? List the files that touch Y." | `scout` (scans files) | cheapest |
+| "Build this, add tests, fix the review comments." | `implementer` (develops) | mid |
+| "Brainstorm approaches. Plan this. Why is this failing?" | `researcher` (thinks) | strong |
+| "Review PR 123." | `code-reviewer` (runs the loop) | strong |
+| *(last resort, after `researcher` failed)* | `deep-thinker`, `security-auditor` | top |
+
+The selection comes from two things you control: the routing rules in `CLAUDE.md` and each agent's description. It is steering, not a guarantee, so skim what it picked the first few times.
+
 ## 🧠 Self-learning, honestly
 
 It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice.
@@ -118,7 +144,7 @@ node dist/install.js --config my-models.json
 | `securityEscalationAgent` | who settles an unsure auth/tenancy finding |
 | `passes` | default pass cap. `1` = review and verify only; `>1` = the loop |
 
-Other flags: `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`.
+Other flags: `--claude-md`, `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`.
 A project install wins over your user-level agents when names clash.
 
 > **Unverified:** what Claude Code does when an agent names a model your account cannot use. Check with one cheap run after installing, or use `inherit`.
@@ -163,7 +189,7 @@ To loosen or tighten, edit `maxTurns` in `agents/*.md` and re-run the installer.
 
 ## Make the main session route work to the right tier
 
-The agents only save tokens if work reaches the right one. Paste [`snippets/CLAUDE-routing.md`](snippets/CLAUDE-routing.md) into your `CLAUDE.md`.
+The agents only save tokens if work reaches the right one. Run `node dist/install.js --claude-md`, or paste [`snippets/CLAUDE-routing.md`](snippets/CLAUDE-routing.md) into your `CLAUDE.md` yourself.
 
 ## Reports
 
@@ -191,7 +217,7 @@ commands/        the /review-loop slash command
 src/install.ts   renders and installs (TypeScript)
 src/retro.ts     lessons helper (installed as retro.cjs)
 src/smoke.test.ts
-snippets/        routing rules for CLAUDE.md
+snippets/        routing rules for CLAUDE.md (--claude-md installs them)
 ```
 
 ## Tested

@@ -34,6 +34,14 @@ run("--preset", "budget", "--force");
 assert.ok(fs.readdirSync(path.join(dir, "backups")).length === 1);
 assert.match(run("--preset", "budget"), /installed 0 agent/);
 assert.ok(fs.existsSync(path.join(dir, "commands", "review-loop.md")));
+// CLAUDE.md routing: appended once between markers, rest of file untouched, idempotent
+const md = path.join(dir, "CLAUDE.md");
+fs.writeFileSync(md, "# mine\nkeep me\n");
+run("--preset", "budget", "--claude-md");
+run("--preset", "budget", "--claude-md");
+const mdText = fs.readFileSync(md, "utf8");
+assert.ok(mdText.startsWith("# mine\nkeep me\n"));
+assert.equal(mdText.split("claude-review-harness:start").length - 1, 1);
 // retro.cjs on a fixture
 const f = path.join(dir, "rep", "pass-1"); fs.mkdirSync(f, { recursive: true });
 fs.writeFileSync(path.join(f, "verdicts.json"), JSON.stringify([{ id: "R1-1", source: "verified", verdict: "REFUTED", summary: "Guard exists upstream" }]));

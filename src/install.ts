@@ -64,10 +64,26 @@ export function render(name: AgentName, cfg: Config, claudeDir: string): string 
   return out;
 }
 
+const START = "<!-- claude-review-harness:start -->";
+const END = "<!-- claude-review-harness:end -->";
+
+/** Adds or refreshes the routing block in a CLAUDE.md, between markers; never touches the rest of the file. */
+export function addRouting(file: string): string {
+  const block = `${START}\n${fs.readFileSync(path.join(root, "snippets", "CLAUDE-routing.md"), "utf8").trim()}\n${END}`;
+  const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const i = old.indexOf(START);
+  const j = old.indexOf(END);
+  const next = i >= 0 && j > i ? old.slice(0, i) + block + old.slice(j + END.length) : old + (old && !old.endsWith("\n") ? "\n" : "") + (old ? "\n" : "") + block + "\n";
+  if (next === old) return `${file}: routing block already current`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, next);
+  return `${file}: routing block ${i >= 0 ? "updated" : "added"}`;
+}
+
 function main(): void {
   const a = process.argv.slice(2);
   const opt: LoadOptions & { sets: string[] } = { sets: [] };
-  let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false;
+  let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false, claudeMd = false;
   for (let i = 0; i < a.length; i++) {
     const k = a[i] as string;
     if (k === "--preset") opt.preset = a[++i];
@@ -79,7 +95,8 @@ function main(): void {
     else if (k === "--project") project = true;
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
-    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--project | --target DIR] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+    else if (k === "--claude-md") claudeMd = true;
+    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);
@@ -112,6 +129,7 @@ function main(): void {
     const dst = path.join(cmdDir, f);
     if (!fs.existsSync(dst) || force) fs.copyFileSync(path.join(root, "commands", f), dst);
   }
+  if (claudeMd) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
   const rr = path.join(target, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
   fs.copyFileSync(path.join(__dirname, "retro.js"), path.join(rr, "retro.cjs"));

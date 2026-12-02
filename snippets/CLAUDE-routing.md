@@ -1,18 +1,21 @@
-## Model routing (paste into ~/.claude/CLAUDE.md or a project CLAUDE.md)
+## Agent routing (paste into ~/.claude/CLAUDE.md or a project CLAUDE.md)
 
-The agents only stay cheap if the main session routes work to the right tier.
+Delegate by default so the main session stays free and cheap. Pick the cheapest agent that can do the job.
 
-| Task | Agent |
-|---|---|
-| Mechanical: grep, listing, polling, bulk rename, log summaries | `scout` |
-| Defined implementation, tests, refactors, review fixes | `implementer` |
-| Judgment: plans, research, exploring code, design trade-offs, root-causing bugs | `researcher` |
-| Thorough PR / branch review | `code-reviewer` |
-| Last resort only, after `researcher` tried and failed: hard design call | `deep-thinker` |
-| Last resort only, after `researcher` tried and failed: one security verdict | `security-auditor` |
+| When the work is... | Use | Why |
+|---|---|---|
+| Finding files, grep, listing, log summaries, "where is X used" | `scout` | mechanical, cheapest model |
+| A defined build task, tests, refactor, fixing review comments | `implementer` | the development workhorse |
+| Brainstorming, comparing approaches, writing a plan or spec, exploring unfamiliar code, root-causing a bug | `researcher` | needs judgment |
+| Reviewing a PR or branch | `code-reviewer` | call only this one; it spawns scouts, lenses, verifier, judge and implementer itself |
+| Last resort, after `researcher` tried and failed: one hard design call | `deep-thinker` | most expensive |
+| Last resort, after `researcher` tried and failed: one security verdict | `security-auditor` | most expensive |
 
 Rules:
-- Use the cheapest agent that can do the job; escalate one tier only when its result is wrong or low-confidence.
-- Do not spawn an agent for work that is a few tool calls.
-- Never run `deep-thinker` or `security-auditor` in a fan-out or in parallel with each other.
+- Never call `review-scout`, `review-lens` or `review-verifier` directly; they belong to `code-reviewer`.
+- Run independent delegations in the background and in parallel, and keep working; use the result when it arrives.
+- Escalate one tier only when a result is wrong or low-confidence.
+- Do not spawn an agent for a few tool calls; do those inline.
+- Never run `deep-thinker` or `security-auditor` in a fan-out or at the same time as each other.
 - Batch related small tasks into one agent.
+- When I ask for a review, use `code-reviewer` and tell me in one line when it starts; do not wait on it.

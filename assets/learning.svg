@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" width="900" height="250" role="img" aria-label="Self-learning cycle: run, judge verdicts, retro script, lessons file, next run reads lessons, promote with human approval">
+<defs>
+<marker id="a2" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#34d399"/></marker>
+<style>
+text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
+.n{fill:#14281f;stroke:#10b981;stroke-width:2;animation:g 10s infinite}
+.l{fill:#d1fae5;font-size:15px;font-weight:600;text-anchor:middle}
+.m{fill:#6ee7b7;font-size:12px;text-anchor:middle}
+@keyframes g{0%,16%,100%{fill:#14281f}4%,12%{fill:#047857}}
+</style></defs>
+<rect width="900" height="250" rx="16" fill="#0b1512"/>
+<path id="cyc" d="M95 100 H755 V190 H95 Z" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="4 6" opacity=".6"/>
+<rect class="n" x="30" y="70" width="130" height="60" rx="12"/><text class="l" x="95" y="97">1. Run</text><text class="m" x="95" y="115">review + judge</text>
+<rect class="n" x="190" y="70" width="140" height="60" rx="12" style="animation-delay:1.7s"/><text class="l" x="260" y="97">2. Verdicts</text><text class="m" x="260" y="115">refuted / missed</text>
+<rect class="n" x="360" y="70" width="130" height="60" rx="12" style="animation-delay:3.4s"/><text class="l" x="425" y="97">3. retro.cjs</text><text class="m" x="425" y="115">no model calls</text>
+<rect class="n" x="520" y="70" width="140" height="60" rx="12" style="animation-delay:5.1s"/><text class="l" x="590" y="97">4. lessons.md</text><text class="m" x="590" y="115">30 lines, capped</text>
+<rect class="n" x="690" y="70" width="180" height="60" rx="12" style="animation-delay:6.8s"/><text class="l" x="780" y="97">5. Next run reads</text><text class="m" x="780" y="115">matching lines only</text>
+<rect x="520" y="160" width="350" height="56" rx="12" fill="#1f2a12" stroke="#facc15" stroke-width="2"/>
+<text class="l" x="695" y="185" style="fill:#fef9c3">hits = 3 → PROMOTE?</text><text class="m" x="695" y="203" style="fill:#fde68a">you decide; the agent never edits itself</text>
+<path d="M590 130 V160" stroke="#facc15" stroke-width="2" marker-end="url(#a2)"/>
+<circle r="6" fill="#facc15"><animateMotion dur="10s" repeatCount="indefinite" path="M95 100 H780 V100 H95"/></circle>
+<text x="260" y="200" class="m" style="font-size:13px">Learning = files, not training. Cheap, inspectable, reversible.</text>
+</svg>

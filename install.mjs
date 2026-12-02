@@ -89,10 +89,16 @@ function main() {
   }
   fs.mkdirSync(agentsDir, { recursive: true });
   for (const [n, text] of changes) fs.writeFileSync(path.join(agentsDir, `${n}.md`), text);
+  const cmdDir = path.join(target, "commands");
+  fs.mkdirSync(cmdDir, { recursive: true });
+  for (const f of fs.readdirSync(path.join(root, "commands"))) {
+    const dst = path.join(cmdDir, f);
+    if (!fs.existsSync(dst) || force) fs.copyFileSync(path.join(root, "commands", f), dst);
+  }
   const rr = path.join(target, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
   fs.copyFileSync(path.join(root, "tools", "retro.cjs"), path.join(rr, "retro.cjs"));
-  console.log(`installed ${changes.length} agent file(s) and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
+  console.log(`installed ${changes.length} agent file(s), the /review-loop command and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

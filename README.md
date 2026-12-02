@@ -1,15 +1,51 @@
 <div align="center">
 
-# 🧭 claude-review-harness
+<img src="assets/hero.svg" alt="claude-review-harness" width="100%"/>
 
-**A small crew of Claude Code subagents: a code reviewer that checks its own work, plus the cheap-to-expensive tiers around it.**
-Configurable models. Token-capped by default. Learns from its own mistakes through plain files.
+<br/>
 
-`MIT` · `zero dependencies` · `Node 18+` · `Claude Code 2.x`
+![license](https://img.shields.io/badge/license-MIT-blue) ![node](https://img.shields.io/badge/node-%E2%89%A518-green) ![deps](https://img.shields.io/badge/dependencies-0-brightgreen) ![claude code](https://img.shields.io/badge/Claude%20Code-2.x-orange) ![models](https://img.shields.io/badge/models-you%20choose-purple)
+
+**A crew of Claude Code subagents that reviews your code, argues with itself, fixes what is really broken, and gets better each run.**
+Type one command. Walk away.
 
 </div>
 
 ---
+
+## ⚡ Automation: stop repeating yourself
+
+Without this, a thorough review means you re-prompting: "now verify that", "now check the callers", "now fix it", "now re-review". Here you say it once:
+
+```text
+/review-loop 123          # a PR number, or blank for your current branch
+```
+
+| You do | It does, with no further prompts |
+|---|---|
+| 1 command | Reads the diff, scores risk, scans every file, deep-reviews the risky ones |
+| | Tries to refute each finding, so false alarms never reach you |
+| | A fresh judge re-traces every point from the code |
+| | An implementer fixes only the confirmed bugs |
+| | Re-reviews to check the fix held, up to your pass cap |
+| | Writes numbered reports, then **updates its own lessons** |
+
+<img src="assets/loop.svg" alt="Animated review loop" width="100%"/>
+
+## 🧠 Self-learning, honestly
+
+It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice.
+
+<img src="assets/learning.svg" alt="Animated self-learning cycle" width="100%"/>
+
+| It learns from | And records | Why you can trust it |
+|---|---|---|
+| a finding the judge **refuted** | a `false-positive` rule | stops crying wolf |
+| a real bug the verifier **dropped** | a `miss` rule | stops missing it |
+| a bug **introduced by its own fix** | a `fix-regression` rule | checks fixes harder |
+| a fact you or the judge established | a `repo-fact` rule | judge stays independent of its habits |
+
+Capped at 30 lines per file. Each helper only sees the lines matching its files. A rule seen 3 times is flagged `PROMOTE`, and **you** decide whether it becomes permanent. The agent never edits its own instructions.
 
 ## What you get
 

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" width="900" height="280" role="img" aria-label="Loop: review, verify, judge, fix, re-review, learn, then back to review">
+<defs>
+<marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#818cf8"/></marker>
+<style>
+text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
+.n{fill:#1e293b;stroke:#6366f1;stroke-width:2;animation:glow 9s infinite}
+.l{fill:#e0e7ff;font-size:16px;font-weight:600;text-anchor:middle}
+.m{fill:#94a3b8;font-size:12px;text-anchor:middle}
+.c{fill:#a5b4fc;font-size:13px;text-anchor:middle}
+@keyframes glow{0%,13%,100%{fill:#1e293b;stroke:#6366f1}3%,10%{fill:#4338ca;stroke:#a5b4fc}}
+</style></defs>
+<rect width="900" height="280" rx="16" fill="#0f172a"/>
+<path id="p" d="M80 140 H780" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
+<path id="back" d="M780 100 C780 24 80 24 80 100" stroke="#6366f1" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
+<text x="430" y="40" class="c">next run starts smarter: lessons are read before step 1</text>
+<g>
+<rect class="n" x="20" y="112" width="120" height="56" rx="12"/><text class="l" x="80" y="137">Review</text><text class="m" x="80" y="155">scouts + lenses</text>
+<rect class="n" x="160" y="112" width="120" height="56" rx="12" style="animation-delay:1.5s"/><text class="l" x="220" y="137">Verify</text><text class="m" x="220" y="155">try to refute</text>
+<rect class="n" x="300" y="112" width="120" height="56" rx="12" style="animation-delay:3s"/><text class="l" x="360" y="137">Judge</text><text class="m" x="360" y="155">fresh agent</text>
+<rect class="n" x="440" y="112" width="120" height="56" rx="12" style="animation-delay:4.5s"/><text class="l" x="500" y="137">Fix</text><text class="m" x="500" y="155">confirmed only</text>
+<rect class="n" x="580" y="112" width="120" height="56" rx="12" style="animation-delay:6s"/><text class="l" x="640" y="137">Re-review</text><text class="m" x="640" y="155">did the fix hold?</text>
+<rect class="n" x="720" y="112" width="120" height="56" rx="12" style="animation-delay:7.5s"/><text class="l" x="780" y="137">Learn</text><text class="m" x="780" y="155">retro + lessons</text>
+</g>
+<circle r="7" fill="#38bdf8"><animateMotion dur="9s" repeatCount="indefinite" path="M80 140 H780"/></circle>
+<g font-family="sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">
+<text x="450" y="215" style="fill:#cbd5e1;font-size:14px;font-weight:600">Stops when: no verified finding · judge confirms no bug · pass cap reached · fix is oscillating</text>
+<text x="450" y="240" class="m">You typed one command. Everything above ran without another prompt.</text>
+</g>
+</svg>

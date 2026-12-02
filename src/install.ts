@@ -79,7 +79,7 @@ function main(): void {
     else if (k === "--project") project = true;
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
-    else { console.log(`usage: node install.mjs [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--project | --target DIR] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--project | --target DIR] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);

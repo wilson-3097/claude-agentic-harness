@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230" width="900" height="230" role="img" aria-label="claude-review-harness: review, judge, fix, learn, automatically">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230" width="900" height="230" role="img" aria-label="claude-agentic-review-harness">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#312e81"/></linearGradient>
 <linearGradient id="ac" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
@@ -15,12 +15,12 @@ text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
 <rect width="900" height="230" rx="18" fill="url(#bg)"/>
 <circle cx="820" cy="40" r="70" fill="#6366f1" opacity=".15" class="pulse"/>
 <circle cx="70" cy="200" r="50" fill="#38bdf8" opacity=".12" class="pulse d3"/>
-<text x="450" y="85" text-anchor="middle" class="t">claude-review-harness</text>
+<text x="450" y="85" text-anchor="middle" class="t">claude-agentic-review-harness</text>
 <rect x="250" y="96" width="400" height="4" rx="2" fill="url(#ac)"/>
-<text x="450" y="132" text-anchor="middle" class="s">Say it once. It reviews, judges, fixes, re-reviews and learns.</text>
+<text x="450" y="132" text-anchor="middle" class="s">Everyday development and code review. Say it once; it runs the crew.</text>
 <g>
-<rect class="p" x="130" y="160" width="130" height="38" rx="19"/><text class="pl pulse" x="195" y="184" text-anchor="middle">Review</text>
-<rect class="p" x="280" y="160" width="130" height="38" rx="19"/><text class="pl pulse d2" x="345" y="184" text-anchor="middle">Verify</text>
-<rect class="p" x="430" y="160" width="130" height="38" rx="19"/><text class="pl pulse d3" x="495" y="184" text-anchor="middle">Fix</text>
+<rect class="p" x="130" y="160" width="130" height="38" rx="19"/><text class="pl pulse" x="195" y="184" text-anchor="middle">Scan &amp; build</text>
+<rect class="p" x="280" y="160" width="130" height="38" rx="19"/><text class="pl pulse d2" x="345" y="184" text-anchor="middle">Review</text>
+<rect class="p" x="430" y="160" width="130" height="38" rx="19"/><text class="pl pulse d3" x="495" y="184" text-anchor="middle">Fix &amp; verify</text>
 <rect class="p" x="580" y="160" width="190" height="38" rx="19"/><text class="pl pulse d4" x="675" y="184" text-anchor="middle">Learn for next time</text>
 </g></svg>

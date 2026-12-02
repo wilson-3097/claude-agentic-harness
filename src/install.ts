@@ -64,8 +64,8 @@ export function render(name: AgentName, cfg: Config, claudeDir: string): string 
   return out;
 }
 
-const START = "<!-- claude-review-harness:start -->";
-const END = "<!-- claude-review-harness:end -->";
+const START = "<!-- claude-agentic-review-harness:start -->";
+const END = "<!-- claude-agentic-review-harness:end -->";
 
 /** Adds or refreshes the routing block in a CLAUDE.md, between markers; never touches the rest of the file. */
 export function addRouting(file: string): string {

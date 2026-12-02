@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="assets/hero.svg" alt="claude-review-harness" width="100%"/>
+<img src="assets/hero.svg" alt="claude-agentic-review-harness" width="100%"/>
 
 <br/>
 
 ![license](https://img.shields.io/badge/license-MIT-blue) ![node](https://img.shields.io/badge/node-%E2%89%A518-green) ![typescript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![claude code](https://img.shields.io/badge/Claude%20Code-2.x-orange) ![models](https://img.shields.io/badge/models-you%20choose-purple)
 
-**A crew of Claude Code subagents that reviews your code, argues with itself, fixes what is really broken, and gets better each run.**
-Type one command. Walk away.
+**A crew of Claude Code subagents for everyday development and thorough code review.**
+Scan, build, brainstorm and review with the right model per job. The reviewer argues with itself, fixes what is really broken, and gets better each run. Type one command. Keep working.
 
 </div>
 
@@ -58,6 +58,39 @@ node dist/install.js --claude-md     # adds a marked block to ~/.claude/CLAUDE.m
 
 The selection comes from two things you control: the routing rules in `CLAUDE.md` and each agent's description. It is steering, not a guarantee, so skim what it picked the first few times.
 
+## 📐 Principles it operates on
+
+The code-review design follows the principles in [*Designing an AI code review agent*](https://www.puneetpatwari.in/blogs/ai-code-review-agent). Where it falls short, the table says so.
+
+| # | Principle | How `code-reviewer` does it |
+|---|---|---|
+| 1 | No single giant prompt | An orchestrator plus scouts, lenses, verifier, judge: the model is one step in a system |
+| 2 | Parse the whole PR without a model | Step 1 builds the diff, file list and ledger with plain commands |
+| 3 | Build a change graph | ⚠️ Partial: dependents are found for risky files only (`graphify` if present, else grep) |
+| 4 | Scan every file at least once | Scouts read every diff; lockfiles and generated code are `skipped` with a reason |
+| 5 | Light scan, then deep review | haiku scouts find risk, sonnet lenses go deep only where needed |
+| 6 | Rank by risk, not size | A fixed risk floor: auth, money, schema, contracts, concurrency, shared code. Scouts can raise risk, never lower it |
+| 7 | Pull context on demand | Lenses read callers, tests, interfaces and the old behaviour |
+| 8 | Multiple reviewers | Correctness and tests, contracts and performance, security |
+| 9 | External memory | ⚠️ Partial: ledger, reports and lessons live on disk; scout summaries only reach the ledger as notes |
+| 10 | Explicit coverage tracking | One status per file; a script blocks the report if any file has none |
+| 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
+| 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
+
+Also from the blog: the **final verifier** exists to remove false alarms, because a reviewer that cries wolf gets ignored.
+This repo goes further: a judge, a fix step, a re-review and the lessons loop.
+
+Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow (a cost choice), and nothing yet measures precision across runs.
+
+## 📄 A real report
+
+This is unedited agent output from a review of a small demo repo with planted bugs (an invoice shop: an auth bypass, a broken caller, rounding and tests). Four agents ran: 1 scout, 2 lenses, 1 verifier.
+
+<a href="docs/sample-report.html"><img src="docs/sample-report.png" alt="Sample report" width="640"/></a>
+
+Open [`docs/sample-report.html`](docs/sample-report.html) (download it and open in a browser; GitHub shows HTML as source) or read the agent's own file, [`docs/sample-report.md`](docs/sample-report.md).
+Nothing was executed in that run, because the agents were not allowed to run code, and the report says so.
+
 ## 🧠 Self-learning, honestly
 
 It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice.
@@ -90,8 +123,8 @@ Capped at 30 lines per file. Each helper only sees the lines matching its files.
 ## Quick start
 
 ```bash
-git clone https://github.com/wilson-3097/claude-review-harness
-cd claude-review-harness
+git clone https://github.com/wilson-3097/claude-agentic-review-harness
+cd claude-agentic-review-harness
 npm install && npm run build      # TypeScript source in src/, compiled to dist/
 node dist/install.js --dry-run    # preview, changes nothing
 node dist/install.js                  # installs into ~/.claude/agents with the safe "standard" preset
@@ -222,7 +255,7 @@ snippets/        routing rules for CLAUDE.md (--claude-md installs them)
 
 ## Tested
 
-Rendering and installer behaviour: automated. One real single-pass review on a throwaway repo with the `budget` preset (planted bug found, report files written). **Not exercised yet:** the multi-agent fan-out and the judge/fix loop on a large diff, and `max` with the premium models.
+Rendering and installer behaviour: automated. One real single-pass review on a throwaway repo with the `budget` preset (planted bug found, report files written). The multi-agent fan-out also ran once on the demo repo (see the sample report). **Not exercised yet:** the judge/fix loop, large diffs, and `max` with the premium models. The everyday-development agents have had little real use beyond that.
 
 ## License
 

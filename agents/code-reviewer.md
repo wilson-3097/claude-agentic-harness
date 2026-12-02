@@ -59,6 +59,18 @@ Only if the verifier is unsure about an authorization, tenancy or token finding,
 
 At most 8 subagents per review step in total: 2 scouts, 4 lens reviewers, 1 verifier, 1 `{{SECURITY_ESCALATION_AGENT}}` (the loop's judge and implementer are counted separately, see the loop section). Count each spawn in the ledger notes. Never exceed it; when it runs out, the unread risky files are `needs-human`. Never retry a failed agent beyond the budget.
 
+## Token budget (automatic downgrade)
+
+Every subagent result reports the tokens that agent used. Keep a running total for the whole task, across all passes, in `tokens.tsv` in the work directory (`agent<TAB>tokens<TAB>running-total`). Your own tokens are not visible and are not counted.
+
+Before each spawn phase (scouts, lenses, verifier, judge, implementer), run `node {{CLAUDE_DIR}}/review-reports/budget.cjs <running-total>`. It prints one JSON line with `state`, `level`, `models` and `downgrades`:
+
+- `ok`: use the configured models.
+- `degraded`: every {{TOKEN_STEP}} tokens used, one role drops one model tier. For the spawns in this phase pass `model` from the `models` field: `lens` for correctness and contracts lenses, `securityLens` for the security lens, `verifier` for the verifier, `judge` for the judge. Never pass a model the script did not return. Record each downgrade in the ledger.
+- `stopped`: at {{TOKEN_LIMIT}} tokens do not spawn anything more. Unread risky files become `needs-human`; go straight to the report and say the token limit ended the review.
+
+A value of 0 turns that part off. If the script is missing or fails, continue with the configured models and say so in the report. Never skip a risky file silently to save tokens, and never downgrade on your own: only the script decides.
+
 ## Passes, the optional loop, and pass reports (always)
 
 **Pass cap: {{PASSES}} by default.** The caller may say "single review" (cap 1), "loop" (cap 3) or give a number. Every pass writes its reports to disk; never wait to be asked.
@@ -89,9 +101,9 @@ At most 8 subagents per review step in total: 2 scouts, 4 lens reviewers, 1 veri
 3. Verdict, file ledger counts and the per-file list.
 4. Verified findings with ids `R<pass>-<k>`: severity (blocker, should-fix, nit), `path:line`, what is wrong in one sentence, the failing input or state, the smallest fix, confidence, and which lens raised it.
 5. Dropped findings, one line each with the reason, and the cross-file contract results (what you searched, what you found).
-6. Questions for a human, and agents used by kind (scouts, lenses, verifier, judge, implementer). Token use is not visible to you: leave it to the caller.
+6. Questions for a human, and agents used by kind (scouts, lenses, verifier, judge, implementer). Token use: the running total, the final budget state, and each downgrade applied.
 
-**`summary.json`:** `{"pass", "date", "base", "commitRange": [first, last], "filesTotal", "status": {"scanned", "deep-reviewed", "skipped", "needs-human"}, "reported", "dropped", "questions", "verdict", "findings": [{"id", "severity", "path", "title"}], "judge": {"model", "judged", "confirmedBug", "confirmedPreexisting", "refuted", "unsure"}, "fixed", "fixCommit", "openItems": [], "agentsUsed": {"scouts", "lenses", "verifier", "judge", "implementer"}}`. Fill the judge and fix fields as those steps finish. Also add `lessonsRead` and `lessonsAdded` (see Lessons).
+**`summary.json`:** `{"pass", "date", "base", "commitRange": [first, last], "filesTotal", "status": {"scanned", "deep-reviewed", "skipped", "needs-human"}, "reported", "dropped", "questions", "verdict", "findings": [{"id", "severity", "path", "title"}], "judge": {"model", "judged", "confirmedBug", "confirmedPreexisting", "refuted", "unsure"}, "fixed", "fixCommit", "openItems": [], "agentsUsed": {"scouts", "lenses", "verifier", "judge", "implementer"}}`. Fill the judge and fix fields as those steps finish. Also add `lessonsRead` and `lessonsAdded` (see Lessons), and `"tokens": {"used", "state", "level", "downgrades": []}`.
 
 **Your replies.** After each pass keep it to a line or two for the caller if they are watching; your final reply, after the loop ends, is at most 200 words: passes run, per pass reported, judged, confirmed and fixed, what is still open and why the loop stopped, and the report folder path.
 

@@ -1,57 +1,97 @@
 {
-  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape.",
+  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. tokenBudget: every stepEvery tokens used by the whole review, one role drops one model tier; at hardLimit it stops spawning agents. 0 turns a part off.",
   "presets": {
     "standard": {
       "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. Single-pass review.",
       "models": {
-        "code-reviewer": "opus", "review-scout": "haiku", "review-lens": "sonnet", "review-verifier": "opus",
-        "researcher": "opus", "implementer": "sonnet", "scout": "haiku",
-        "deep-thinker": "opus", "security-auditor": "opus"
+        "code-reviewer": "opus",
+        "review-scout": "haiku",
+        "review-lens": "sonnet",
+        "review-verifier": "opus",
+        "researcher": "opus",
+        "implementer": "sonnet",
+        "scout": "haiku",
+        "deep-thinker": "opus",
+        "security-auditor": "opus"
       },
       "securityLensModel": "opus",
       "judgeAgent": "researcher",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
-      "passes": 1
+      "passes": 1,
+      "tokenBudget": {
+        "stepEvery": 200000,
+        "hardLimit": 800000
+      }
     },
     "max": {
       "_about": "Top-tier models for the last-resort agents and the loop judge. Needs access to fable and a mythos-class model. Three-pass loop.",
       "models": {
-        "code-reviewer": "opus", "review-scout": "haiku", "review-lens": "sonnet", "review-verifier": "opus",
-        "researcher": "opus", "implementer": "sonnet", "scout": "haiku",
-        "deep-thinker": "fable", "security-auditor": "claude-mythos-5-2"
+        "code-reviewer": "opus",
+        "review-scout": "haiku",
+        "review-lens": "sonnet",
+        "review-verifier": "opus",
+        "researcher": "opus",
+        "implementer": "sonnet",
+        "scout": "haiku",
+        "deep-thinker": "fable",
+        "security-auditor": "claude-mythos-5-2"
       },
       "securityLensModel": "opus",
       "judgeAgent": "security-auditor",
       "judgeFallback": "deep-thinker",
       "securityEscalationAgent": "security-auditor",
-      "passes": 3
+      "passes": 3,
+      "tokenBudget": {
+        "stepEvery": 400000,
+        "hardLimit": 1500000
+      }
     },
     "budget": {
       "_about": "Cheapest: no opus anywhere except where noted. Lower recall on hard bugs.",
       "models": {
-        "code-reviewer": "sonnet", "review-scout": "haiku", "review-lens": "sonnet", "review-verifier": "sonnet",
-        "researcher": "sonnet", "implementer": "sonnet", "scout": "haiku",
-        "deep-thinker": "sonnet", "security-auditor": "sonnet"
+        "code-reviewer": "sonnet",
+        "review-scout": "haiku",
+        "review-lens": "sonnet",
+        "review-verifier": "sonnet",
+        "researcher": "sonnet",
+        "implementer": "sonnet",
+        "scout": "haiku",
+        "deep-thinker": "sonnet",
+        "security-auditor": "sonnet"
       },
       "securityLensModel": "sonnet",
       "judgeAgent": "researcher",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
-      "passes": 1
+      "passes": 1,
+      "tokenBudget": {
+        "stepEvery": 100000,
+        "hardLimit": 350000
+      }
     },
     "inherit": {
       "_about": "Every agent runs on whatever model your session uses. Use this if you have a single model or are unsure what you can access.",
       "models": {
-        "code-reviewer": "inherit", "review-scout": "inherit", "review-lens": "inherit", "review-verifier": "inherit",
-        "researcher": "inherit", "implementer": "inherit", "scout": "inherit",
-        "deep-thinker": "inherit", "security-auditor": "inherit"
+        "code-reviewer": "inherit",
+        "review-scout": "inherit",
+        "review-lens": "inherit",
+        "review-verifier": "inherit",
+        "researcher": "inherit",
+        "implementer": "inherit",
+        "scout": "inherit",
+        "deep-thinker": "inherit",
+        "security-auditor": "inherit"
       },
       "securityLensModel": "inherit",
       "judgeAgent": "researcher",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
-      "passes": 1
+      "passes": 1,
+      "tokenBudget": {
+        "stepEvery": 0,
+        "hardLimit": 800000
+      }
     }
   }
 }

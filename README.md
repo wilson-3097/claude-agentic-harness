@@ -204,8 +204,9 @@ node dist/install.js --config my-models.json
 | `judgeAgent` / `judgeFallback` | which agent judges findings in the loop, and a backup if it cannot run |
 | `securityEscalationAgent` | who settles an unsure auth/tenancy finding |
 | `passes` | default pass cap. `1` = review and verify only; `>1` = the loop |
+| `tokenBudget.stepEvery` / `hardLimit` | tokens per downgrade step, and the hard stop (0 = off) |
 
-Other flags: `--claude-md`, `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`.
+Other flags: `--token-step N`, `--token-limit N`, `--claude-md`, `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`.
 A project install wins over your user-level agents when names clash.
 
 > **Unverified:** what Claude Code does when an agent names a model your account cannot use. Check with one cheap run after installing, or use `inherit`.
@@ -236,8 +237,42 @@ Two rules do most of the work:
 - **Loop engineering** = the review → verify → judge → fix → re-review cycle above, with explicit stop rules (no verified finding, no confirmed bug, pass cap, fix oscillating) so it neither stops too early nor runs forever.
 - **Learning** closes the loop: the retro step feeds the next run (see the animation above).
 
+## 🪙 Token budget: it downgrades itself
+
+You should not have to watch the meter. The reviewer keeps a running total of the tokens its subagents use across the whole task, and a small script turns that total into model choices before every phase.
+
+| Tokens used (whole review) | What happens |
+|---|---|
+| under `stepEvery` | configured models |
+| every `stepEvery` tokens | **one role drops one tier**, in this order: judge, correctness and contracts lenses, security lens, verifier |
+| at `hardLimit` | no more agents; unread risky files become `needs-human`; the report says why |
+
+Example with the `standard` preset (step 200k): at 200k the judge goes opus to sonnet, at 400k the lenses go sonnet to haiku, at 600k the security lens goes opus to sonnet, and so on. Each role has a floor (judge, security lens and verifier never go below sonnet; lenses never below haiku), scouts are always haiku, and `inherit` models are left alone because their tier is unknown. Every downgrade is written into the report.
+
+| Preset | Step | Hard limit |
+|---|---|---|
+| `standard` | 200k | 800k |
+| `budget` | 100k | 350k |
+| `max` | 400k | 1.5M |
+| `inherit` | off | 800k |
+
+```bash
+node dist/install.js --token-step 100000 --token-limit 500000   # your own numbers; 0 turns a part off
+```
+
+**How it works:** every subagent result reports its token count; the reviewer appends it to `tokens.tsv`, runs `budget.cjs <total>` before each phase, and passes the returned model to the next spawns. It is plain TypeScript, no model calls, and only the script decides.
+
+**Verified:** unit tests for the ladder, floors and hard stop, plus a real run with a tiny step on the demo repo. The transcripts show the security lens and verifier ran on sonnet and the other lenses on haiku, as the script directed.
+
+**Honest limits**
+- It counts subagent tokens only. The reviewer's own tokens are not visible to it.
+- It checks between phases, so agents already running in one parallel batch finish first. A single batch can overshoot a limit.
+- The default numbers are starting points. The two demo reviews used about 70k and 110k tokens. Tune them to your plan.
+- It cannot see your account's quota; it only enforces a per-review limit you set.
+
 ## Token discipline (built in)
 
+- A **token governor** downgrades models automatically as a review gets expensive (see above).
 - Default is **one pass**; the 3-pass loop with a top-tier judge is opt-in.
 - Cheap models read, expensive ones judge: haiku scouts, sonnet lenses, opus only for verification.
 - Spawn only what the risk tags call for. Hard budget: 8 subagents per review step (10 per loop pass).
@@ -277,6 +312,7 @@ models.json      presets
 commands/        the /review-loop slash command
 src/install.ts   renders and installs (TypeScript)
 src/retro.ts     lessons helper (installed as retro.cjs)
+src/budget.ts    token governor (installed as budget.cjs)
 src/smoke.test.ts
 INSTALL.md       steps Claude follows for the one-prompt install
 snippets/        routing rules for CLAUDE.md (--claude-md installs them)

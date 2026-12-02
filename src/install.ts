@@ -1,21 +1,38 @@
 #!/usr/bin/env node
 // Renders agents/*.md with the chosen models and copies them into a Claude Code config dir.
-// Zero dependencies. See README.md.
+// No runtime dependencies. See README.md.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = path.dirname(fileURLToPath(import.meta.url));
-const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"];
+const root = path.join(__dirname, ".."); // dist/ -> repo root
+export const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"] as const;
+export type AgentName = (typeof AGENTS)[number];
 
-export function loadConfig({ preset = "standard", configFile, sets = [], passes, judge } = {}) {
-  const all = JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")).presets;
-  let cfg = configFile ? JSON.parse(fs.readFileSync(configFile, "utf8")) : all[preset];
+export interface Config {
+  models: Record<AgentName, string>;
+  securityLensModel: string;
+  judgeAgent: string;
+  judgeFallback: string;
+  securityEscalationAgent: string;
+  passes: number;
+}
+
+export interface LoadOptions {
+  preset?: string;
+  configFile?: string;
+  sets?: string[];
+  passes?: string | number;
+  judge?: string;
+}
+
+export function loadConfig({ preset = "standard", configFile, sets = [], passes, judge }: LoadOptions = {}): Config {
+  const all = (JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: Record<string, Config> }).presets;
+  let cfg: Config | undefined = configFile ? (JSON.parse(fs.readFileSync(configFile, "utf8")) as Config) : all[preset];
   if (!cfg) throw new Error(`unknown preset "${preset}" (have: ${Object.keys(all).join(", ")})`);
   cfg = structuredClone(cfg);
   for (const kv of sets) {
-    const [a, m] = kv.split("=");
+    const [a, m] = kv.split("=") as [AgentName, string | undefined];
     if (!AGENTS.includes(a) || !m) throw new Error(`--set wants <agent>=<model>, agent one of: ${AGENTS.join(", ")}`);
     cfg.models[a] = m;
   }
@@ -26,12 +43,12 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   return cfg;
 }
 
-export function render(name, cfg, claudeDir) {
+export function render(name: AgentName, cfg: Config, claudeDir: string): string {
   const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
   const fallback = cfg.judgeFallback && cfg.judgeFallback !== cfg.judgeAgent
     ? `If it cannot run (usage limit, model unavailable), use \`${cfg.judgeFallback}\` and say so in the report; if that also fails, leave the items open and say so.`
     : "If it cannot run, leave the items open and say so in the report; do not retry.";
-  const vars = {
+  const vars: Record<string, string> = {
     PASSES: String(cfg.passes),
     PASSES_WORDS: cfg.passes === 1 ? "one review pass (review and verify; no judge or fix)" : `a loop of up to ${cfg.passes} passes (review, judge, fix, re-review)`,
     SECURITY_LENS_MODEL: cfg.securityLensModel,
@@ -41,24 +58,24 @@ export function render(name, cfg, claudeDir) {
     CLAUDE_DIR: claudeDir,
   };
   const out = src
-    .replace(/\{\{MODEL:([\w-]+)\}\}/g, (_, a) => cfg.models[a])
-    .replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => { if (!(k in vars)) throw new Error(`unknown placeholder ${m} in ${name}`); return vars[k]; });
+    .replace(/\{\{MODEL:([\w-]+)\}\}/g, (_m, a: AgentName) => cfg.models[a])
+    .replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => { const v = vars[k]; if (v === undefined) throw new Error(`unknown placeholder ${m} in ${name}`); return v; });
   if (out.includes("{{")) throw new Error(`unrendered placeholder in ${name}`);
   return out;
 }
 
-function main() {
+function main(): void {
   const a = process.argv.slice(2);
-  const opt = { sets: [] };
+  const opt: LoadOptions & { sets: string[] } = { sets: [] };
   let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false;
   for (let i = 0; i < a.length; i++) {
-    const k = a[i];
+    const k = a[i] as string;
     if (k === "--preset") opt.preset = a[++i];
     else if (k === "--config") opt.configFile = a[++i];
-    else if (k === "--set") opt.sets.push(a[++i]);
+    else if (k === "--set") opt.sets.push(a[++i] as string);
     else if (k === "--passes") opt.passes = a[++i];
     else if (k === "--judge") opt.judge = a[++i];
-    else if (k === "--target") target = path.resolve(a[++i]);
+    else if (k === "--target") target = path.resolve(a[++i] as string);
     else if (k === "--project") project = true;
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
@@ -68,7 +85,7 @@ function main() {
   const cfg = loadConfig(opt);
   const display = target === path.join(os.homedir(), ".claude") ? "~/.claude" : target;
   const agentsDir = path.join(target, "agents");
-  const rendered = AGENTS.map((n) => [n, render(n, cfg, display)]);
+  const rendered = AGENTS.map((n): [AgentName, string] => [n, render(n, cfg, display)]);
   const changes = rendered.filter(([n, text]) => {
     const f = path.join(agentsDir, `${n}.md`);
     return !fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text;
@@ -97,10 +114,15 @@ function main() {
   }
   const rr = path.join(target, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
-  fs.copyFileSync(path.join(root, "tools", "retro.cjs"), path.join(rr, "retro.cjs"));
+  fs.copyFileSync(path.join(__dirname, "retro.js"), path.join(rr, "retro.cjs"));
   console.log(`installed ${changes.length} agent file(s), the /review-loop command and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (e) { console.error("error:", e.message); process.exit(1); }
+if (require.main === module) {
+  try {
+    main();
+  } catch (e) {
+    console.error("error:", e instanceof Error ? e.message : e);
+    process.exit(1);
+  }
 }

@@ -1,13 +1,13 @@
-// node test/smoke.mjs: every preset renders cleanly, models land where configured, no stray model names leak.
+// npm test: every preset renders cleanly, models land where configured, no stray model names leak.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { loadConfig, render } from "../install.mjs";
+import { AGENTS, loadConfig, render } from "./install";
 
-const AGENTS = ["code-reviewer","review-scout","review-lens","review-verifier","researcher","implementer","scout","deep-thinker","security-auditor"];
-const presets = Object.keys(JSON.parse(fs.readFileSync(new URL("../models.json", import.meta.url))).presets);
+const root = path.join(__dirname, "..");
+const presets = Object.keys((JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: object }).presets);
 for (const p of presets) {
   const cfg = loadConfig({ preset: p });
   for (const a of AGENTS) {
@@ -26,10 +26,10 @@ assert.equal(o.models.scout, "sonnet"); assert.equal(o.passes, 2);
 assert.throws(() => loadConfig({ preset: "nope" }));
 // installer: refuses clashes without --force, backs up with it, uninterrupted idempotent re-run
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-"));
-const run = (...x) => execFileSync("node", [new URL("../install.mjs", import.meta.url).pathname, "--target", dir, ...x], { encoding: "utf8" });
+const run = (...x: string[]): string => execFileSync("node", [path.join(__dirname, "install.js"), "--target", dir, ...x], { encoding: "utf8" });
 run("--preset", "budget");
 fs.writeFileSync(path.join(dir, "agents", "scout.md"), "mine");
-assert.throws(() => run("--preset", "budget"), /status 2|Command failed/);
+assert.throws(() => run("--preset", "budget"), /Command failed/);
 run("--preset", "budget", "--force");
 assert.ok(fs.readdirSync(path.join(dir, "backups")).length === 1);
 assert.match(run("--preset", "budget"), /installed 0 agent/);

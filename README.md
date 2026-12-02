@@ -4,7 +4,7 @@
 
 <br/>
 
-![license](https://img.shields.io/badge/license-MIT-blue) ![node](https://img.shields.io/badge/node-%E2%89%A518-green) ![deps](https://img.shields.io/badge/dependencies-0-brightgreen) ![claude code](https://img.shields.io/badge/Claude%20Code-2.x-orange) ![models](https://img.shields.io/badge/models-you%20choose-purple)
+![license](https://img.shields.io/badge/license-MIT-blue) ![node](https://img.shields.io/badge/node-%E2%89%A518-green) ![typescript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![claude code](https://img.shields.io/badge/Claude%20Code-2.x-orange) ![models](https://img.shields.io/badge/models-you%20choose-purple)
 
 **A crew of Claude Code subagents that reviews your code, argues with itself, fixes what is really broken, and gets better each run.**
 Type one command. Walk away.
@@ -66,8 +66,9 @@ Capped at 30 lines per file. Each helper only sees the lines matching its files.
 ```bash
 git clone https://github.com/wilson-3097/claude-review-harness
 cd claude-review-harness
-node install.mjs --dry-run        # preview, changes nothing
-node install.mjs                  # installs into ~/.claude/agents with the safe "standard" preset
+npm install && npm run build      # TypeScript source in src/, compiled to dist/
+node dist/install.js --dry-run    # preview, changes nothing
+node dist/install.js                  # installs into ~/.claude/agents with the safe "standard" preset
 ```
 
 Then in Claude Code: *"Use the code-reviewer agent on PR 123"* or just *"review my branch"*.
@@ -88,15 +89,15 @@ You do **not** need access to every model. Pick the preset that matches your pla
 | `max` | adds `fable` and a mythos-class model for the last-resort tiers and the loop judge | 3 | You have access to both and want the full loop |
 
 ```bash
-node install.mjs --preset budget
-node install.mjs --preset inherit
+node dist/install.js --preset budget
+node dist/install.js --preset inherit
 ```
 
 ### Change what one agent uses
 
 ```bash
-node install.mjs --set scout=sonnet --set code-reviewer=sonnet
-node install.mjs --preset standard --set security-auditor=claude-opus-5-5
+node dist/install.js --set scout=sonnet --set code-reviewer=sonnet
+node dist/install.js --preset standard --set security-auditor=claude-opus-5-5
 ```
 
 A model is an alias (`opus`, `sonnet`, `haiku`, `fable`), a full model ID, or `inherit`.
@@ -106,7 +107,7 @@ A model is an alias (`opus`, `sonnet`, `haiku`, `fable`), a full model ID, or `i
 Copy a preset out of [`models.json`](models.json) into `my-models.json` (just the preset's object, not the `presets` wrapper) and run:
 
 ```bash
-node install.mjs --config my-models.json
+node dist/install.js --config my-models.json
 ```
 
 | Key | Meaning |
@@ -178,7 +179,7 @@ Written outside your repo to `~/.claude/review-reports/<repo>/<branch-or-PR>/pas
 ## Verify your install
 
 ```bash
-node test/smoke.mjs     # renders every preset, checks models, installer safety, retro.cjs
+npm test                # builds, then renders every preset, checks models, installer safety, retro.cjs
 ```
 
 ## Layout
@@ -186,10 +187,11 @@ node test/smoke.mjs     # renders every preset, checks models, installer safety,
 ```
 agents/          templates (placeholders like {{MODEL:scout}})
 models.json      presets
-install.mjs      renders and installs
-tools/retro.cjs  lessons helper
+commands/        the /review-loop slash command
+src/install.ts   renders and installs (TypeScript)
+src/retro.ts     lessons helper (installed as retro.cjs)
+src/smoke.test.ts
 snippets/        routing rules for CLAUDE.md
-test/smoke.mjs
 ```
 
 ## Tested

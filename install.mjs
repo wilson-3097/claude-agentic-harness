@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Renders agents/*.md with the chosen models and copies them into a Claude Code config dir.
+// Zero dependencies. See README.md.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"];
+
+export function loadConfig({ preset = "standard", configFile, sets = [], passes, judge } = {}) {
+  const all = JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")).presets;
+  let cfg = configFile ? JSON.parse(fs.readFileSync(configFile, "utf8")) : all[preset];
+  if (!cfg) throw new Error(`unknown preset "${preset}" (have: ${Object.keys(all).join(", ")})`);
+  cfg = structuredClone(cfg);
+  for (const kv of sets) {
+    const [a, m] = kv.split("=");
+    if (!AGENTS.includes(a) || !m) throw new Error(`--set wants <agent>=<model>, agent one of: ${AGENTS.join(", ")}`);
+    cfg.models[a] = m;
+  }
+  if (passes) cfg.passes = Number(passes);
+  if (judge) cfg.judgeAgent = judge;
+  for (const a of AGENTS) if (!cfg.models?.[a]) throw new Error(`config has no model for ${a}`);
+  if (!Number.isInteger(cfg.passes) || cfg.passes < 1) throw new Error("passes must be an integer >= 1");
+  return cfg;
+}
+
+export function render(name, cfg, claudeDir) {
+  const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
+  const fallback = cfg.judgeFallback && cfg.judgeFallback !== cfg.judgeAgent
+    ? `If it cannot run (usage limit, model unavailable), use \`${cfg.judgeFallback}\` and say so in the report; if that also fails, leave the items open and say so.`
+    : "If it cannot run, leave the items open and say so in the report; do not retry.";
+  const vars = {
+    PASSES: String(cfg.passes),
+    PASSES_WORDS: cfg.passes === 1 ? "one review pass (review and verify; no judge or fix)" : `a loop of up to ${cfg.passes} passes (review, judge, fix, re-review)`,
+    SECURITY_LENS_MODEL: cfg.securityLensModel,
+    SECURITY_ESCALATION_AGENT: cfg.securityEscalationAgent,
+    JUDGE_AGENT: cfg.judgeAgent,
+    JUDGE_FALLBACK_SENTENCE: fallback,
+    CLAUDE_DIR: claudeDir,
+  };
+  const out = src
+    .replace(/\{\{MODEL:([\w-]+)\}\}/g, (_, a) => cfg.models[a])
+    .replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => { if (!(k in vars)) throw new Error(`unknown placeholder ${m} in ${name}`); return vars[k]; });
+  if (out.includes("{{")) throw new Error(`unrendered placeholder in ${name}`);
+  return out;
+}
+
+function main() {
+  const a = process.argv.slice(2);
+  const opt = { sets: [] };
+  let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false;
+  for (let i = 0; i < a.length; i++) {
+    const k = a[i];
+    if (k === "--preset") opt.preset = a[++i];
+    else if (k === "--config") opt.configFile = a[++i];
+    else if (k === "--set") opt.sets.push(a[++i]);
+    else if (k === "--passes") opt.passes = a[++i];
+    else if (k === "--judge") opt.judge = a[++i];
+    else if (k === "--target") target = path.resolve(a[++i]);
+    else if (k === "--project") project = true;
+    else if (k === "--dry-run") dry = true;
+    else if (k === "--force") force = true;
+    else { console.log(`usage: node install.mjs [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--project | --target DIR] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+  }
+  if (project) target = path.join(process.cwd(), ".claude");
+  const cfg = loadConfig(opt);
+  const display = target === path.join(os.homedir(), ".claude") ? "~/.claude" : target;
+  const agentsDir = path.join(target, "agents");
+  const rendered = AGENTS.map((n) => [n, render(n, cfg, display)]);
+  const changes = rendered.filter(([n, text]) => {
+    const f = path.join(agentsDir, `${n}.md`);
+    return !fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text;
+  });
+  const clashes = changes.filter(([n]) => fs.existsSync(path.join(agentsDir, `${n}.md`)));
+  console.log(`preset=${opt.configFile ?? opt.preset ?? "standard"} passes=${cfg.passes} judge=${cfg.judgeAgent} target=${agentsDir}`);
+  for (const n of AGENTS) console.log(`  ${n.padEnd(17)} ${cfg.models[n]}`);
+  if (clashes.length && !force && !dry) {
+    console.log(`\nThese agents already exist and differ: ${clashes.map(([n]) => n).join(", ")}.\nRe-run with --force to back them up and replace them (or --dry-run to preview).`);
+    process.exit(2);
+  }
+  if (dry) { console.log(`\ndry run: would write ${changes.length} agent file(s), nothing changed.`); return; }
+  if (clashes.length) {
+    const b = path.join(target, "backups", `agents-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+    fs.mkdirSync(b, { recursive: true });
+    for (const [n] of clashes) fs.copyFileSync(path.join(agentsDir, `${n}.md`), path.join(b, `${n}.md`));
+    console.log(`\nbacked up ${clashes.length} existing file(s) to ${b}`);
+  }
+  fs.mkdirSync(agentsDir, { recursive: true });
+  for (const [n, text] of changes) fs.writeFileSync(path.join(agentsDir, `${n}.md`), text);
+  const rr = path.join(target, "review-reports");
+  fs.mkdirSync(rr, { recursive: true });
+  fs.copyFileSync(path.join(root, "tools", "retro.cjs"), path.join(rr, "retro.cjs"));
+  console.log(`installed ${changes.length} agent file(s) and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); } catch (e) { console.error("error:", e.message); process.exit(1); }
+}

@@ -1,0 +1,57 @@
+{
+  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape.",
+  "presets": {
+    "standard": {
+      "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. Single-pass review.",
+      "models": {
+        "code-reviewer": "opus", "review-scout": "haiku", "review-lens": "sonnet", "review-verifier": "opus",
+        "researcher": "opus", "implementer": "sonnet", "scout": "haiku",
+        "deep-thinker": "opus", "security-auditor": "opus"
+      },
+      "securityLensModel": "opus",
+      "judgeAgent": "researcher",
+      "judgeFallback": "",
+      "securityEscalationAgent": "researcher",
+      "passes": 1
+    },
+    "max": {
+      "_about": "Top-tier models for the last-resort agents and the loop judge. Needs access to fable and a mythos-class model. Three-pass loop.",
+      "models": {
+        "code-reviewer": "opus", "review-scout": "haiku", "review-lens": "sonnet", "review-verifier": "opus",
+        "researcher": "opus", "implementer": "sonnet", "scout": "haiku",
+        "deep-thinker": "fable", "security-auditor": "claude-mythos-5-2"
+      },
+      "securityLensModel": "opus",
+      "judgeAgent": "security-auditor",
+      "judgeFallback": "deep-thinker",
+      "securityEscalationAgent": "security-auditor",
+      "passes": 3
+    },
+    "budget": {
+      "_about": "Cheapest: no opus anywhere except where noted. Lower recall on hard bugs.",
+      "models": {
+        "code-reviewer": "sonnet", "review-scout": "haiku", "review-lens": "sonnet", "review-verifier": "sonnet",
+        "researcher": "sonnet", "implementer": "sonnet", "scout": "haiku",
+        "deep-thinker": "sonnet", "security-auditor": "sonnet"
+      },
+      "securityLensModel": "sonnet",
+      "judgeAgent": "researcher",
+      "judgeFallback": "",
+      "securityEscalationAgent": "researcher",
+      "passes": 1
+    },
+    "inherit": {
+      "_about": "Every agent runs on whatever model your session uses. Use this if you have a single model or are unsure what you can access.",
+      "models": {
+        "code-reviewer": "inherit", "review-scout": "inherit", "review-lens": "inherit", "review-verifier": "inherit",
+        "researcher": "inherit", "implementer": "inherit", "scout": "inherit",
+        "deep-thinker": "inherit", "security-auditor": "inherit"
+      },
+      "securityLensModel": "inherit",
+      "judgeAgent": "researcher",
+      "judgeFallback": "",
+      "securityEscalationAgent": "researcher",
+      "passes": 1
+    }
+  }
+}

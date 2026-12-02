@@ -142,28 +142,11 @@ Two rules do most of the work:
 - **No verdict on a file nobody read.** Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. A script-checked coverage gate blocks the report otherwise.
 - **A finding is not real until something tried to kill it.** The verifier's job is to remove false alarms, so developers keep trusting the output.
 
-## Why it is called a harness, and what "self-learning" means here
+## 🧰 Harness engineering and loop engineering
 
-The model is only one part. The **harness** is everything around it that keeps it honest and cheap: the ledger, the risk floor, the agent budget, the coverage gate, the verifier, the reports on disk.
-
-**Loop engineering** is the opt-in loop on top (`--passes 3`, or say "loop" to the reviewer):
-
-```mermaid
-flowchart LR
-    R[Review] --> V[Verify] --> J[Judge<br/>fresh agent each pass] --> X[Fix<br/>implementer, only confirmed bugs] --> R
-    J -. no confirmed bug<br/>or pass cap .-> S[Stop + loop summary]
-```
-
-Stop rules are explicit: no verified finding, no confirmed bug, pass cap reached, or the fix is oscillating.
-
-**Self-learning is file-based memory, not training.** Nothing about the model changes.
-
-1. Each run reads two short files: `review-reports/<repo>/lessons.md` and `review-reports/_global-lessons.md` (30 lines max each).
-2. At the end of a loop, `retro.cjs` (no model calls) lists candidate lessons from the judge's verdicts: false positives, misses, bugs introduced by a previous fix.
-3. The reviewer keeps only the reusable ones, merges duplicates, and the script prunes to the cap.
-4. A lesson seen 3 times is flagged `PROMOTE`. **You** decide whether it goes into the agent's checklist. The agent never rewrites its own instructions.
-
-Helpers only see the lessons that match their files, so the memory stays cheap.
+- **Harness** = everything around the model that keeps it honest and cheap: the file ledger, the risk floor, the agent budget, the coverage gate, the verifier, the reports on disk, the lessons files. The model is one part; the harness is what makes its output trustworthy.
+- **Loop engineering** = the review → verify → judge → fix → re-review cycle above, with explicit stop rules (no verified finding, no confirmed bug, pass cap, fix oscillating) so it neither stops too early nor runs forever.
+- **Learning** closes the loop: the retro step feeds the next run (see the animation above).
 
 ## Token discipline (built in)
 

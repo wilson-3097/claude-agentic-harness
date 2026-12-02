@@ -10,7 +10,7 @@ text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
 @keyframes glow{0%,13%,100%{fill:#1e293b;stroke:#6366f1}3%,10%{fill:#4338ca;stroke:#a5b4fc}}
 </style></defs>
 <rect width="900" height="280" rx="16" fill="#0f172a"/>
-<path id="p" d="M80 140 H780" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
+<path id="p" d="M80 186 H780" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
 <path id="back" d="M780 100 C780 24 80 24 80 100" stroke="#6366f1" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
 <text x="430" y="40" class="c">next run starts smarter: lessons are read before step 1</text>
 <g>
@@ -21,7 +21,7 @@ text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
 <rect class="n" x="580" y="112" width="120" height="56" rx="12" style="animation-delay:6s"/><text class="l" x="640" y="137">Re-review</text><text class="m" x="640" y="155">did the fix hold?</text>
 <rect class="n" x="720" y="112" width="120" height="56" rx="12" style="animation-delay:7.5s"/><text class="l" x="780" y="137">Learn</text><text class="m" x="780" y="155">retro + lessons</text>
 </g>
-<circle r="7" fill="#38bdf8"><animateMotion dur="9s" repeatCount="indefinite" path="M80 140 H780"/></circle>
+<circle r="7" fill="#38bdf8"><animateMotion dur="9s" repeatCount="indefinite" path="M80 186 H780"/></circle>
 <g font-family="sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">
 <text x="450" y="215" style="fill:#cbd5e1;font-size:14px;font-weight:600">Stops when: no verified finding · judge confirms no bug · pass cap reached · fix is oscillating</text>
 <text x="450" y="240" class="m">You typed one command. Everything above ran without another prompt.</text>

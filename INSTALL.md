@@ -1,0 +1,19 @@
+# Install guide for Claude Code
+
+This file is written for Claude Code. If a user gave you this repo's link and asked you to install it, follow these steps in order. Keep your messages to the user short.
+
+1. **Check the basics.** Run `node -v` (need 18 or newer) and `git --version`. If either is missing, tell the user and stop.
+2. **Ask one question, then wait:** which models can they use? Offer these presets and recommend `standard` if they are unsure:
+   - `standard`: opus, sonnet, haiku. One review pass.
+   - `budget`: sonnet and haiku only.
+   - `inherit`: every agent uses the session's model. Best when they have one model or do not know.
+   - `max`: also needs `fable` and a mythos-class model; three-pass loop.
+3. **Get the code** into a fresh folder outside any project (for example `~/claude-agentic-review-harness`): `git clone <link> <folder>`. If the folder exists, ask before touching it.
+4. **Build:** `cd <folder> && npm install && npm run build`.
+5. **Preview first:** `node dist/install.js --preset <choice> --dry-run`. Show the user the agent-to-model list.
+6. **Install:** `node dist/install.js --preset <choice>`. If it stops because agents with the same names already exist, show which ones and ask. Only add `--force` if they say yes; it backs the old files up to `~/.claude/backups/`.
+7. **Offer the routing block:** ask if they want Claude to pick agents for everyday work. If yes, run `node dist/install.js --preset <choice> --claude-md`. It only edits a marked block in `~/.claude/CLAUDE.md` and is safe to re-run.
+8. **Verify:** run `npm test` in the folder and list the installed files in `~/.claude/agents/`. Report any failure plainly.
+9. **Finish with four lines:** what was installed and with which models, that they should restart Claude Code or open `/agents`, how to start (`/review-loop`, or "review my branch"), and how to change a model later (`--set <agent>=<model>`).
+
+Rules: do not edit anything outside `~/.claude` and the clone folder, do not push or commit anything, and do not run `--force` without an explicit yes. If a model they name is not available to them, switch that agent to `inherit` and say so.

@@ -120,7 +120,35 @@ Capped at 30 lines per file. Each helper only sees the lines matching its files.
 | 🧩 **deep-thinker** | Last resort for hard design calls | opus (`fable` in `max`) |
 | 🛡 **security-auditor** | Last resort for one decisive security verdict | opus (`mythos`-class in `max`) |
 
-## Quick start
+## 🪄 Install with one prompt
+
+Do not want to run commands yourself? Give Claude Code the link and one line. It asks which models you can use, installs, checks, and tells you how to start.
+
+```text
+Install https://github.com/wilson-3097/claude-agentic-review-harness for me. Follow its INSTALL.md.
+```
+
+What happens next, with no commands from you:
+
+| Step | Claude does |
+|---|---|
+| 1 | Checks Node and git, asks which models you have access to (or recommends `standard`) |
+| 2 | Clones, builds, and shows a dry run of what will change |
+| 3 | Installs the agents and the `/review-loop` command, asking before it replaces anything |
+| 4 | Offers the `CLAUDE.md` routing block, runs the tests, and tells you how to start |
+
+Variants:
+
+```text
+Install it with the budget preset and add the CLAUDE.md routing.
+```
+```text
+Install it, but I only have sonnet and haiku. Make everything use those.
+```
+
+Claude Code will still ask your permission to run each command. Nothing is pushed or committed, and nothing outside `~/.claude` and the clone folder is touched. The step-by-step file Claude follows is [`INSTALL.md`](INSTALL.md).
+
+## Quick start (manual)
 
 ```bash
 git clone https://github.com/wilson-3097/claude-agentic-review-harness
@@ -250,6 +278,7 @@ commands/        the /review-loop slash command
 src/install.ts   renders and installs (TypeScript)
 src/retro.ts     lessons helper (installed as retro.cjs)
 src/smoke.test.ts
+INSTALL.md       steps Claude follows for the one-prompt install
 snippets/        routing rules for CLAUDE.md (--claude-md installs them)
 ```
 

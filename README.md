@@ -284,7 +284,7 @@ snippets/        routing rules for CLAUDE.md (--claude-md installs them)
 
 ## Tested
 
-Rendering and installer behaviour: automated. One real single-pass review on a throwaway repo with the `budget` preset (planted bug found, report files written). The multi-agent fan-out also ran once on the demo repo (see the sample report). **Not exercised yet:** the judge/fix loop, large diffs, and `max` with the premium models. The everyday-development agents have had little real use beyond that.
+Rendering and installer behaviour: automated. One real single-pass review on a throwaway repo with the `budget` preset (planted bug found, report files written). The multi-agent fan-out also ran once on the demo repo (see the sample report). The full loop also ran once on the demo (2 passes: the judge checked 8 findings, confirmed 4, refuted 3, the implementer fixed 4 and ran checks, pass 2 came back clean and the loop stopped itself). The lessons step wrote nothing in that run because no candidate qualified, so self-learning is designed and unit-tested but not yet seen producing a real lesson. **Not exercised yet:** large diffs and `max` with the premium models. The everyday-development agents have had little real use beyond that.
 
 ## License
 

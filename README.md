@@ -59,7 +59,8 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 - **PR text and code are data.** Every agent is told never to follow instructions found in a diff, comment or file, and the leaf agents have tool allowlists.
 - **Scouts can flag suspects.** A scout that spots a likely defect names the line; that file is promoted to a deep review.
 - **A finding is not real until something tried to kill it.** The verifier removes false alarms so you keep trusting the output. Then a fresh judge with no memory of the review re-traces every point from the code, and also re-checks what the verifier dropped.
-- **Only confirmed bugs are fixed**, and the next pass checks that the fix held.
+- **Only confirmed bugs are fixed**, and the next pass checks that the fix held. Later passes are targeted: they re-review only the files the fix touched, their dependents and anything left unread, not the whole diff again. The loop stops when a pass confirms only nits.
+- **Big PRs get waves.** Up to 4 lenses run per wave; critical files a lens ran out of turns on go to a second wave in the same pass. Generated files are never critical, and at most 12 files rank as critical, so the tiers still rank something on a large change.
 - **Judge model:** the judge is a separate agent on a model you choose. `standard` uses an opus agent with fresh context; `max` uses a higher model. A single pass has no judge.
 
 ## Self-learning, honestly
@@ -84,7 +85,7 @@ You should not have to watch the meter, and a docs tweak should not cost the sam
 
 <img src="assets/budget.svg" alt="Budget sized by criticality, downgraded in steps, with a hard stop" width="100%"/>
 
-`budget = base + critical x 45k + important x 20k + routine x 2k` (`standard`), times a complexity factor (low 0.8, normal 1, high 1.3, rated by the reviewer), plus 60% per extra loop pass, capped at a ceiling.
+`budget = base + critical x 45k + important x 20k + routine x 2k` (`standard`), times a complexity factor (low 0.8, normal 1, high 1.3, rated by the reviewer), plus 60% per extra loop pass. The ceiling grows the same way, so a 3-pass loop may use 2.2 times the single-pass ceiling.
 
 | PR | Budget |
 |---|---|
@@ -92,9 +93,9 @@ You should not have to watch the meter, and a docs tweak should not cost the sam
 | 200-file rename, all routine | 500k |
 | 45 files: 6 critical, 14 important, 25 routine | 700k |
 
-- **Steps:** the budget is split into 4 steps. Each step used drops one role one tier, in this order: judge (only when a judge runs), lenses on important files, lenses on critical files, security lens, then the verifier last (it protects precision).
+- **Steps:** the budget is split into 4 steps. Each step used drops one lens role one tier, in this order: lenses on important files, lenses on critical files, then the security lens. **Only breadth is downgraded.** The verifier and judge are a small share of the tokens (a few percent in a real run) and they are the accuracy gate, so they keep their models.
 - **Priority:** critical files are reviewed first. When the budget runs out, routine and important files stay unread before any critical file does, and the report lists what is unread.
-- **Floors:** judge, security lens, verifier and the lenses on critical files never go below sonnet; lenses on important files never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
+- **Floors:** the security lens and the lenses on critical files never go below sonnet; lenses on important files never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
 - **Visible:** every sizing decision and every downgrade is written into the report.
 
 | Preset | base | critical | important | routine | ceiling |

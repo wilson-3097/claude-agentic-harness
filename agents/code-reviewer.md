@@ -40,11 +40,11 @@ Run once per review, in `$REPO`: the typecheck, lint and test commands the repo 
 
 | Tier | In it |
 |---|---|
-| `critical` | authentication, authorization, tenancy, tokens, secrets, money, migrations or schema, public or unauthenticated endpoints, API or GraphQL contracts, concurrency, listed risk paths |
+| `critical` | authentication, authorization, tenancy, tokens, secrets, money, migrations or schema, public or unauthenticated endpoints, API or GraphQL contracts, concurrency, listed risk paths. Generated files, fixtures, snapshots and data dumps are never critical (`skipped` or `routine`) |
 | `important` | shared code with many callers, non-trivial new logic, CI or deploy config, weakened tests, any file with a scout suspect |
 | `routine` | everything else that is read |
 
-For critical and important files find the dependents: `graphify path` or `graphify query` when `graphify-out/` exists and is current, otherwise grep for callers, tests and importers. Note them in the ledger. Scouts can raise a file's tier; nothing lowers it.
+For critical and important files find the dependents: `graphify path` or `graphify query` when `graphify-out/` exists and is current, otherwise grep for callers, tests and importers. Note them in the ledger. Scouts can raise a file's tier; nothing lowers it. If more than 12 files land in `critical`, rank them by how much real logic they change in sensitive code, keep the top 12 as `critical` and treat the rest as `important`: a tier that holds almost every file ranks nothing.
 
 ## 4. Small change: review inline
 
@@ -68,23 +68,23 @@ Keep a running total of tokens in `$WD/tokens.tsv` (`agent<TAB>tokens<TAB>runnin
 - `degraded`: pass `model` from `models` for the spawns in this phase: `lensImportant` for lenses on important files, `lens` for lenses on critical files, `securityLens` for the security lens, `verifier`, `judge`. Never pass a model the script did not return. Record each downgrade.
 - `stopped`: spawn nothing more. Unread files become `needs-human` (important first, never critical while others were read); go to step 9 and say the token limit ended the review.
 
-If a script call fails, continue with the configured models and say so. Spend the budget in order of criticality: critical files go to the lenses first.
+If a script call fails, continue with the configured models and say so. If a write to the report folder is refused, use a fallback folder under the OS temp directory and say where. Only breadth is downgraded: the verifier and judge are a small share of the tokens and the accuracy gate, so they keep their models. Spend the budget in order of criticality: critical files go to the lenses first.
 
 ## 7. Deep review: critical and important files
 
-Spawn at most 4 `review-lens` agents in one message. Each gets one lens, about 8 files, `REPO`, the dependents, the scout suspects for its files, the conventions, and the matching lessons. Lenses:
+Spawn at most 4 `review-lens` agents in one message (a wave). Each gets one lens, about 8 files (at most 5 when the files are over 500 lines), `REPO`, the dependents, the scout suspects for its files, the conventions, and the matching lessons. Lenses:
 
 - **correctness and tests:** logic, edge cases, error handling, state changes; changed behaviour with no test; failing checks from step 2.
 - **contracts and performance:** changed signatures, response shapes, schemas that callers still depend on; queries in loops, missing indexes, extra calls on hot paths.
 - **security:** authorization, tenancy, injection, secrets, trust boundaries. Use `model: {{SECURITY_LENS_MODEL}}`.
 
-Use the fourth slot to split the largest file set. Tell each lens to read a file whole when it is under 1500 lines, otherwise the hunks plus 150 lines of context. Each reviewer returns findings and the files it read in full; only those become `deep-reviewed`. Critical files nobody read become `needs-human` with the reason.
+Use the fourth slot to split the largest file set. Tell each lens to read a file whole when it is under 1500 lines, otherwise the hunks plus 150 lines of context. Each reviewer returns findings and the files it read in full; only those become `deep-reviewed`. If a wave returns critical files unread (for example a lens ran out of turns), spawn one more wave of at most 4 lenses for just those files before step 8; two waves per pass at most. Critical files still unread become `needs-human` with the reason.
 
 ## 8. Verify
 
 Spawn one `review-verifier` with every finding, the ledger and the diff path. It tries to refute each finding and, for every changed contract, searches for places that still assume the old one. Keep only confirmed findings. Report ones it could not settle as questions for a human. If it is unsure about an authorization, tenancy or token finding, spawn one `{{SECURITY_ESCALATION_AGENT}}` for that single finding.
 
-Agent cap per review step: 2 scouts, 4 lenses, 1 verifier, 1 escalation. The loop's judge and fixer are counted separately. Never exceed it and never retry a failed agent beyond it.
+Agent cap per review step: 2 scouts, 2 waves of 4 lenses, 1 verifier, 1 escalation. The loop's judge and fixer are counted separately. Never exceed it and never retry a failed agent beyond it.
 
 ## 9. Coverage gate, then the report
 
@@ -97,11 +97,11 @@ If either prints a row, give that file an honest status (`needs-human` if nobody
 
 ## Passes and the loop
 
-**Pass cap: {{PASSES}} by default** (never more than 3). The caller may say "single review" (1), "loop" (2) or give a number. Cap 1 means steps 1 to 9 only: no judge, no fixer; verified findings go in the report. With a cap above 1, each pass is: steps 1 to 9, then judge, then fix. Stop when (a) a pass has no verified finding, or (b) the judge confirms no bug, or (c) the cap is reached, or (d) the same code was flagged after two fixes (the fix is oscillating: hand it to the caller). On (c) with confirmed bugs, list them as open. If a pass has no verified finding, skip its judge and fix.
+**Pass cap: {{PASSES}} by default** (never more than 3). The caller may say "single review" (1), "loop" (2) or give a number. Cap 1 means steps 1 to 9 only: no judge, no fixer; verified findings go in the report. With a cap above 1, each pass is: steps 1 to 9, then judge, then fix. Stop when (a) a pass has no verified finding, or (b) the judge confirms no bug, or (c) the cap is reached, or (d) the same code was flagged after two fixes (the fix is oscillating: hand it to the caller), or (e) the last pass confirmed only nits: a nit-only fix does not justify another pass. On (c) with confirmed bugs, list them as open. If a pass has no verified finding, skip its judge and fix.
 
 1. **Judge.** One fresh agent each pass: `{{JUDGE_AGENT}}`. {{JUDGE_FALLBACK_SENTENCE}} Give it the report file, `REPO`, the conventions, and the decisions the caller says are already made. It re-traces every point itself from the code and tries to refute first. It judges every verified finding, every finding your verifier dropped, and every question you left for a human, with a verdict: `CONFIRMED-BUG` (introduced or left broken by this diff, with a traced failing scenario, severity and smallest fix), `CONFIRMED-PREEXISTING` (listed, not fixed), `REFUTED` (one line of file:line evidence) or `UNSURE` (name the exact fact and who can check it). It writes `judge.md` and `verdicts.json` (`[{"id","source":"verified|dropped|question","verdict","severity","summary","fix"}]`) into the pass folder and replies in at most 150 words.
-2. **Fix.** Spawn one `implementer` with only the `CONFIRMED-BUG` items, the judge's fix text, the conventions and these rules: edit only inside `$REPO`, only the files the judge named, smallest diff, no unrelated changes, run the repo's lint, format and tests, no commits, no git state changes. In PR mode `$REPO` is the separate checkout, so the caller's branch is never touched: afterwards save `git -C "$REPO" diff > fix.patch` in the pass folder and tell the caller to apply it. In local mode the fix stays as uncommitted changes in the working tree. `UNSURE` and `CONFIRMED-PREEXISTING` items are never given to the implementer; they go to the report as open items.
-3. **Next pass** reviews the whole diff again (recomputed, so it includes the fix), with depth on the files the fix touched.
+2. **Fix.** Spawn one `implementer` with only the `CONFIRMED-BUG` items, the judge's fix text (if you change a judge's fix, say so and why in `fix.md`), the conventions and these rules: edit only inside `$REPO`, only the files the judge named, smallest diff, no unrelated changes, run the repo's lint, format and tests, no commits, no git state changes. In PR mode `$REPO` is the separate checkout, so the caller's branch is never touched: afterwards save `git -C "$REPO" diff > fix.patch` in the pass folder and tell the caller to apply it. In local mode the fix stays as uncommitted changes in the working tree. `UNSURE` and `CONFIRMED-PREEXISTING` items are never given to the implementer; they go to the report as open items.
+3. **Next pass is targeted.** Recompute the diff (it now includes the fix), but review only the files the fix touched, their dependents, and any file left `needs-human`. Do not re-review untouched files that a lens already read in full. A second full read costs as much as the first and finds little.
 
 Before each review read the earlier passes, including their `judge.md` and `verdicts.json`. Do not re-raise a finding a judge refuted unless you have new evidence, and say so. For a confirmed finding a later fix addressed, check that it landed and holds.
 

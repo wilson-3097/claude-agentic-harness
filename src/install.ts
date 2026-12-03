@@ -153,7 +153,7 @@ function main(): void {
     sizing: cfg.tokenBudget,
     stepEvery: 0, // replaced per review by `budget.cjs size`
     hardLimit: cfg.tokenBudget?.maxLimit ?? 0,
-    order: ["judge", "lensImportant", "lens", "securityLens", "verifier"],
+    order: ["lensImportant", "lens", "securityLens"], // breadth only; judge and verifier keep their models
     floors: { judge: "sonnet", lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet", verifier: "sonnet" },
     models: { judge: cfg.models[cfg.judgeAgent as AgentName] ?? cfg.models.researcher, lensImportant: cfg.models["review-lens"], lens: cfg.models["review-lens"], securityLens: cfg.securityLensModel, verifier: cfg.models["review-verifier"] },
   };

@@ -46,7 +46,7 @@ assert.ok(mdText.startsWith("# mine\nkeep me\n"));
 assert.equal(mdText.split("claude-agentic-review-harness:start").length - 1, 1);
 // token governor: sizing from the PR, ladder, floors, hard stop, input validation
 const sz = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 } };
-const bf0: BudgetFile = { sizing: sz, stepEvery: 0, hardLimit: 0, order: ["judge", "lensImportant", "lens", "securityLens", "verifier"],
+const bf0: BudgetFile = { sizing: sz, stepEvery: 0, hardLimit: 0, order: ["lensImportant", "lens", "securityLens"],
   floors: { judge: "sonnet", lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet", verifier: "sonnet" },
   models: { judge: "claude-mythos-5-2", lensImportant: "sonnet", lens: "sonnet", securityLens: "opus", verifier: "opus" } };
 const big = size({ critical: 6, important: 14, routine: 25 }, bf0); // a 45-file PR, mostly routine
@@ -56,18 +56,20 @@ assert.equal(size({ critical: 3, important: 0, routine: 0 }, bf0).hardLimit, 235
 assert.equal(size({ critical: 0, important: 0, routine: 200 }, bf0).hardLimit, 500000); // many files, little importance
 assert.ok(size({ critical: 6, important: 14, routine: 25, complexity: "high" }, bf0).hardLimit > big.hardLimit);
 assert.ok(size({ critical: 6, important: 14, routine: 25, passes: 3 }, bf0).hardLimit > big.hardLimit); // loop adds budget
-assert.equal(size({ critical: 90, important: 90, routine: 90 }, bf0).hardLimit, 1500000); // ceiling holds
 assert.equal(size({ critical: 0, important: 0, routine: 0 }, bf0).hardLimit, 100000); // never below base
 // the loop runs at most 3 passes; unusable input counts as 1, never NaN
 assert.equal(size({ critical: 3, important: 0, routine: 0, passes: 9 }, bf0).hardLimit, size({ critical: 3, important: 0, routine: 0, passes: 3 }, bf0).hardLimit);
 assert.equal(size({ critical: 3, important: 0, routine: 0, passes: Number.NaN }, bf0).hardLimit, 235000);
 assert.equal(clampPasses("x"), 1); assert.equal(clampPasses(7), 3); assert.equal(clampPasses(0), 1);
 const multi = size({ critical: 6, important: 14, routine: 25, passes: 2 }, bf0);
-assert.deepEqual(plan(multi.stepEvery, multi).downgrades, ["judge: claude-mythos-5-2 -> opus"]);
-const single = size({ critical: 6, important: 14, routine: 25, passes: 1 }, bf0); // no judge runs, so none is downgraded
-assert.deepEqual(plan(single.stepEvery, single).downgrades, ["lensImportant: sonnet -> haiku"]);
-const far = plan(5_000_000, { ...multi, hardLimit: 0 }); // far past every step: everything at its floor, nothing below it
-assert.deepEqual([far.models.judge, far.models.lensImportant, far.models.lens, far.models.securityLens, far.models.verifier], ["sonnet", "haiku", "sonnet", "sonnet", "sonnet"]);
+assert.deepEqual(plan(multi.stepEvery, multi).downgrades, ["lensImportant: sonnet -> haiku"]); // breadth goes first
+assert.deepEqual(plan(multi.stepEvery * 2, multi).downgrades, ["lensImportant: sonnet -> haiku", "securityLens: opus -> sonnet"]);
+const far = plan(5_000_000, { ...multi, hardLimit: 0 }); // far past every step: breadth at its floor; judge and verifier untouched
+assert.deepEqual([far.models.judge, far.models.lensImportant, far.models.lens, far.models.securityLens, far.models.verifier], ["claude-mythos-5-2", "haiku", "sonnet", "sonnet", "opus"]);
+// a loop's ceiling grows with its passes
+const capped1 = size({ critical: 90, important: 90, routine: 90, passes: 1 }, bf0).hardLimit;
+assert.equal(capped1, 1500000);
+assert.equal(size({ critical: 90, important: 90, routine: 90, passes: 3 }, bf0).hardLimit, 3300000); // 1.5M x (1 + 0.6 x 2)
 assert.equal(plan(multi.hardLimit, multi).state, "stopped");
 assert.equal(plan(5000, { ...multi, stepEvery: 0, hardLimit: 0 }).state, "ok"); // 0 = off
 assert.equal(plan(500000, { ...multi, models: { judge: "inherit", lensImportant: "inherit", lens: "inherit", securityLens: "inherit", verifier: "inherit" } }).downgrades.length, 0); // unknown stays put
@@ -80,6 +82,7 @@ assert.equal(sized.hardLimit, 60000 + 6 * 28000 + 14 * 12000 + 25 * 1200); // bu
 const live = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "250000", runFile], { encoding: "utf8" })) as { state: string; models: Record<string, string> };
 assert.equal(live.state, "degraded");
 assert.equal(live.models.lens, "sonnet"); // critical-file lenses hold their floor
+assert.equal(live.models.verifier, "sonnet"); // the budget preset configures sonnet; the ladder never lowers it further
 assert.throws(() => execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "x"], { stdio: "pipe" }));
 assert.throws(() => loadConfig({ preset: "standard", passes: 4 }), /at most 3/);
 assert.equal(loadConfig({ preset: "standard", passes: "3" }).passes, 3);

@@ -5,7 +5,8 @@
 //   node budget.cjs <tokens-used-so-far> [run.json]
 //       prints one JSON line: the state, how many downgrade steps apply, and the model to use per role
 // The whole review has one budget. It is split into `steps` equal steps; each step used takes one more downgrade
-// (one role drops one tier). At the hard limit it says "stopped".
+// (one role drops one tier). Only breadth roles are in `order`: the verifier and judge are a small share of tokens and the
+// accuracy gate, so they are never downgraded. At the hard limit it says "stopped".
 import fs from "node:fs";
 import path from "node:path";
 
@@ -60,7 +61,8 @@ export function size(input: SizeInput, cfg: BudgetFile): BudgetFile & { sizedFro
   const cx = s.complexity[input.complexity ?? "normal"];
   const passes = clampPasses(input.passes);
   const raw = (s.base + s.perCritical * input.critical + s.perImportant * input.important + s.perRoutine * input.routine) * cx * (1 + s.loopFactor * (passes - 1));
-  const capped = s.maxLimit > 0 ? Math.min(raw, s.maxLimit) : raw;
+  const loopCeiling = s.maxLimit * (1 + s.loopFactor * (passes - 1)); // a loop is allowed a proportionally higher ceiling
+  const capped = s.maxLimit > 0 ? Math.min(raw, loopCeiling) : raw;
   const hardLimit = Math.round(Math.max(s.base, capped) / 1000) * 1000;
   return { ...cfg, hardLimit, stepEvery: Math.max(1000, Math.round(hardLimit / s.steps / 1000) * 1000), sizedFrom: { ...input, passes, estimate: Math.round(raw) } };
 }

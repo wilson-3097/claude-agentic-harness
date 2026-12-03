@@ -1,12 +1,26 @@
 // Token governor for the code-reviewer agent. No model calls.
-//   node budget.cjs <tokens-used-so-far> [path/to/budget.json]
-// Prints one JSON line: the state, how many downgrade steps apply, and the model to use per role.
-// Every `stepEvery` tokens used takes one more step: one role drops one tier. At `hardLimit` it says "stopped".
+//   node budget.cjs size --critical C --important I --routine R [--complexity low|normal|high] [--passes P] [--out run.json] [--config budget.json]
+//       sizes this review's budget from the PR (after the cheap scouts have read it) and writes the per-run budget file
+//   node budget.cjs <tokens-used-so-far> [run.json]
+//       prints one JSON line: the state, how many downgrade steps apply, and the model to use per role
+// The whole review has one budget. It is split into `steps` equal steps; each step used takes one more downgrade
+// (one role drops one tier). At the hard limit it says "stopped".
 import fs from "node:fs";
 import path from "node:path";
 
 export type Role = "judge" | "lens" | "securityLens" | "verifier";
+export interface Sizing {
+  base: number; // tokens every review needs
+  perCritical: number; // per critical file: auth, money, schema, tenancy, secrets, public contracts, concurrency (deep review + dependents + security lens)
+  perImportant: number; // per other risky file: shared code, non-trivial logic, CI or deploy, weakened tests
+  perRoutine: number; // per scanned-only file: docs, config, mechanical edits (the cheap scan already read it)
+  maxLimit: number; // absolute ceiling for one review, 0 = none
+  steps: number; // downgrade steps between zero and the hard limit
+  loopFactor: number; // extra budget per additional pass, as a fraction
+  complexity: { low: number; normal: number; high: number };
+}
 export interface BudgetFile {
+  sizing?: Sizing;
   stepEvery: number; // 0 = never downgrade
   hardLimit: number; // 0 = no hard stop
   order: Role[]; // least damaging first
@@ -29,6 +43,20 @@ const below = (m: string): string | null => {
   const r = rankOf(m);
   return r && r > 1 ? NAME[Math.min(r - 1, 3)] ?? null : null;
 };
+
+export interface SizeInput { critical: number; important: number; routine: number; complexity?: "low" | "normal" | "high"; passes?: number }
+
+/** Turns the PR's size into this review's budget file: same shape as the config, with stepEvery and hardLimit filled in. */
+export function size(input: SizeInput, cfg: BudgetFile): BudgetFile & { sizedFrom: SizeInput & { estimate: number } } {
+  const s = cfg.sizing;
+  if (!s) throw new Error("budget.json has no sizing section");
+  const cx = s.complexity[input.complexity ?? "normal"];
+  const passes = Math.max(1, input.passes ?? 1);
+  const raw = (s.base + s.perCritical * input.critical + s.perImportant * input.important + s.perRoutine * input.routine) * cx * (1 + s.loopFactor * (passes - 1));
+  const capped = s.maxLimit > 0 ? Math.min(raw, s.maxLimit) : raw;
+  const hardLimit = Math.round(Math.max(s.base, capped) / 1000) * 1000;
+  return { ...cfg, hardLimit, stepEvery: Math.max(1000, Math.round(hardLimit / s.steps / 1000) * 1000), sizedFrom: { ...input, estimate: Math.round(raw) } };
+}
 
 export function plan(used: number, cfg: BudgetFile): Plan {
   const models = { ...cfg.models };
@@ -61,11 +89,27 @@ export function plan(used: number, cfg: BudgetFile): Plan {
 }
 
 if (require.main === module) {
-  const used = Number(process.argv[2]);
-  const file = process.argv[3] ?? path.join(__dirname, "budget.json");
-  if (!Number.isFinite(used) || used < 0) {
-    console.error("usage: budget.cjs <tokens-used-so-far> [budget.json]");
+  const args = process.argv.slice(2);
+  const flag = (n: string): string | undefined => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
+  try {
+    if (args[0] === "size") {
+      const cfg = JSON.parse(fs.readFileSync(flag("config") ?? path.join(__dirname, "budget.json"), "utf8")) as BudgetFile;
+      const cx = flag("complexity") ?? "normal";
+      if (!["low", "normal", "high"].includes(cx)) throw new Error("--complexity must be low, normal or high");
+      const [critical, important, routine] = ["critical", "important", "routine"].map((n) => Number(flag(n)));
+      if ([critical, important, routine].some((v) => v === undefined || !Number.isFinite(v) || (v as number) < 0)) throw new Error("--critical, --important and --routine are required numbers");
+      const out = size({ critical: critical as number, important: important as number, routine: routine as number, complexity: cx as SizeInput["complexity"], passes: Number(flag("passes") ?? 1) }, cfg);
+      const outFile = flag("out");
+      if (outFile) fs.writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
+      console.log(JSON.stringify({ hardLimit: out.hardLimit, stepEvery: out.stepEvery, sizedFrom: out.sizedFrom, wrote: outFile ?? null }));
+    } else {
+      const used = Number(args[0]);
+      if (!Number.isFinite(used) || used < 0) throw new Error("usage: budget.cjs <tokens-used-so-far> [run.json] | budget.cjs size --critical C --important I --routine R ...");
+      const file = args[1] ?? path.join(__dirname, "budget.json");
+      console.log(JSON.stringify(plan(used, JSON.parse(fs.readFileSync(file, "utf8")) as BudgetFile)));
+    }
+  } catch (e) {
+    console.error("error:", e instanceof Error ? e.message : e);
     process.exit(1);
   }
-  console.log(JSON.stringify(plan(used, JSON.parse(fs.readFileSync(file, "utf8")) as BudgetFile)));
 }

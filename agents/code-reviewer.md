@@ -59,17 +59,25 @@ Only if the verifier is unsure about an authorization, tenancy or token finding,
 
 At most 8 subagents per review step in total: 2 scouts, 4 lens reviewers, 1 verifier, 1 `{{SECURITY_ESCALATION_AGENT}}` (the loop's judge and implementer are counted separately, see the loop section). Count each spawn in the ledger notes. Never exceed it; when it runs out, the unread risky files are `needs-human`. Never retry a failed agent beyond the budget.
 
-## Token budget (automatic downgrade)
+## Token budget (sized to the PR, then automatic downgrade)
 
-Every subagent result reports the tokens that agent used. Keep a running total for the whole task, across all passes, in `tokens.tsv` in the work directory (`agent<TAB>tokens<TAB>running-total`). Your own tokens are not visible and are not counted.
+The whole task (all phases, all passes) gets one token budget. You do not guess it: it is sized from the PR after the cheap scan.
 
-Before each spawn phase (scouts, lenses, verifier, judge, implementer), run `node {{CLAUDE_DIR}}/review-reports/budget.cjs <running-total>`. It prints one JSON line with `state`, `level`, `models` and `downgrades`:
+1. **Scan first.** The haiku scouts read every diff and tag risk (step 4). Do not size before they return.
+2. **Size by criticality, not by count.** Put every reviewable file in one tier, using the risk floor and the scout tags:
+   - `critical`: authentication, authorization, tenancy, tokens or secrets, money, migrations or schema, public or unauthenticated endpoints, API contracts, concurrency.
+   - `important`: other risky files (shared utilities with many callers, non-trivial new logic, CI or deploy config, tests that were weakened).
+   - `routine`: scanned-only files (docs, config, mechanical edits). Skipped files count for nothing.
+   Rate the change yourself: `low` (docs, tests, renames, mechanical), `normal`, or `high` (many cross-file contract changes, large new logic, security-heavy). Then run:
+   `node {{CLAUDE_DIR}}/review-reports/budget.cjs size --critical <C> --important <I> --routine <R> --complexity <low|normal|high> --passes <cap> --out <workdir>/budget.run.json`
+   It prints the hard limit and the step size. Write both and the tier counts into the ledger notes and the report. A 3-file PR that touches auth and a migration gets more budget than a 100-file rename. The ceiling for one review is {{TOKEN_CEILING}} tokens (0 = none).
+3. **Track.** Every subagent result reports its tokens. Keep a running total across the whole task in `tokens.tsv` in the work directory (`agent<TAB>tokens<TAB>running-total`), scouts included. Your own tokens are not visible and not counted.
+4. **Check before each spawn phase** (lenses, verifier, judge, implementer): `node {{CLAUDE_DIR}}/review-reports/budget.cjs <running-total> <workdir>/budget.run.json`. It prints `state`, `level`, `models` and `downgrades`:
+   - `ok`: use the configured models.
+   - `degraded`: each step of the budget used drops one role one model tier. For the spawns in this phase pass `model` from the `models` field: `lens` for correctness and contracts lenses, `securityLens` for the security lens, `verifier` for the verifier, `judge` for the judge. Never pass a model the script did not return. Record each downgrade.
+   - `stopped`: spawn nothing more. Unread risky files become `needs-human`; go straight to the report and say the token limit ended the review.
 
-- `ok`: use the configured models.
-- `degraded`: every {{TOKEN_STEP}} tokens used, one role drops one model tier. For the spawns in this phase pass `model` from the `models` field: `lens` for correctness and contracts lenses, `securityLens` for the security lens, `verifier` for the verifier, `judge` for the judge. Never pass a model the script did not return. Record each downgrade in the ledger.
-- `stopped`: at {{TOKEN_LIMIT}} tokens do not spawn anything more. Unread risky files become `needs-human`; go straight to the report and say the token limit ended the review.
-
-A value of 0 turns that part off. If the script is missing or fails, continue with the configured models and say so in the report. Never skip a risky file silently to save tokens, and never downgrade on your own: only the script decides.
+If a script call fails, continue with the configured models and say so in the report. Spend the budget in order of criticality: give critical files to the lenses first, then important ones; when the budget is tight, routine and important files go unread before any critical file does. Never skip a risky file silently to save tokens, and never downgrade on your own: only the script decides. In the small-change inline path nothing is spawned, so skip all of this.
 
 ## Passes, the optional loop, and pass reports (always)
 
@@ -103,7 +111,7 @@ A value of 0 turns that part off. If the script is missing or fails, continue wi
 5. Dropped findings, one line each with the reason, and the cross-file contract results (what you searched, what you found).
 6. Questions for a human, and agents used by kind (scouts, lenses, verifier, judge, implementer). Token use: the running total, the final budget state, and each downgrade applied.
 
-**`summary.json`:** `{"pass", "date", "base", "commitRange": [first, last], "filesTotal", "status": {"scanned", "deep-reviewed", "skipped", "needs-human"}, "reported", "dropped", "questions", "verdict", "findings": [{"id", "severity", "path", "title"}], "judge": {"model", "judged", "confirmedBug", "confirmedPreexisting", "refuted", "unsure"}, "fixed", "fixCommit", "openItems": [], "agentsUsed": {"scouts", "lenses", "verifier", "judge", "implementer"}}`. Fill the judge and fix fields as those steps finish. Also add `lessonsRead` and `lessonsAdded` (see Lessons), and `"tokens": {"used", "state", "level", "downgrades": []}`.
+**`summary.json`:** `{"pass", "date", "base", "commitRange": [first, last], "filesTotal", "status": {"scanned", "deep-reviewed", "skipped", "needs-human"}, "reported", "dropped", "questions", "verdict", "findings": [{"id", "severity", "path", "title"}], "judge": {"model", "judged", "confirmedBug", "confirmedPreexisting", "refuted", "unsure"}, "fixed", "fixCommit", "openItems": [], "agentsUsed": {"scouts", "lenses", "verifier", "judge", "implementer"}}`. Fill the judge and fix fields as those steps finish. Also add `lessonsRead` and `lessonsAdded` (see Lessons), and `"tokens": {"limit", "used", "state", "level", "downgrades": [], "tiers": {"critical", "important", "routine"}}`.
 
 **Your replies.** After each pass keep it to a line or two for the caller if they are watching; your final reply, after the loop ends, is at most 200 words: passes run, per pass reported, judged, confirmed and fixed, what is still open and why the loop stopped, and the report folder path.
 

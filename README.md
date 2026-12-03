@@ -204,9 +204,9 @@ node dist/install.js --config my-models.json
 | `judgeAgent` / `judgeFallback` | which agent judges findings in the loop, and a backup if it cannot run |
 | `securityEscalationAgent` | who settles an unsure auth/tenancy finding |
 | `passes` | default pass cap. `1` = review and verify only; `>1` = the loop |
-| `tokenBudget.stepEvery` / `hardLimit` | tokens per downgrade step, and the hard stop (0 = off) |
+| `tokenBudget` | sizing numbers: `base`, `perCritical`, `perImportant`, `perRoutine`, `maxLimit`, `steps`, `loopFactor`, `complexity` |
 
-Other flags: `--token-step N`, `--token-limit N`, `--claude-md`, `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`.
+Other flags: `--token-limit N`, `--token-scale X`, `--claude-md`, `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`.
 A project install wins over your user-level agents when names clash.
 
 > **Unverified:** what Claude Code does when an agent names a model your account cannot use. Check with one cheap run after installing, or use `inherit`.
@@ -237,42 +237,59 @@ Two rules do most of the work:
 - **Loop engineering** = the review → verify → judge → fix → re-review cycle above, with explicit stop rules (no verified finding, no confirmed bug, pass cap, fix oscillating) so it neither stops too early nor runs forever.
 - **Learning** closes the loop: the retro step feeds the next run (see the animation above).
 
-## 🪙 Token budget: it downgrades itself
+## 🪙 Token budget: sized by how critical the change is, then self-downgrading
 
-You should not have to watch the meter. The reviewer keeps a running total of the tokens its subagents use across the whole task, and a small script turns that total into model choices before every phase.
+You should not have to watch the meter, and a review should not cost the same for a docs tweak and an auth rewrite. So the budget is decided after a cheap scan, and it follows **criticality, not size**.
 
-| Tokens used (whole review) | What happens |
-|---|---|
-| under `stepEvery` | configured models |
-| every `stepEvery` tokens | **one role drops one tier**, in this order: judge, correctness and contracts lenses, security lens, verifier |
-| at `hardLimit` | no more agents; unread risky files become `needs-human`; the report says why |
-
-Example with the `standard` preset (step 200k): at 200k the judge goes opus to sonnet, at 400k the lenses go sonnet to haiku, at 600k the security lens goes opus to sonnet, and so on. Each role has a floor (judge, security lens and verifier never go below sonnet; lenses never below haiku), scouts are always haiku, and `inherit` models are left alone because their tier is unknown. Every downgrade is written into the report.
-
-| Preset | Step | Hard limit |
-|---|---|---|
-| `standard` | 200k | 800k |
-| `budget` | 100k | 350k |
-| `max` | 400k | 1.5M |
-| `inherit` | off | 800k |
-
-```bash
-node dist/install.js --token-step 100000 --token-limit 500000   # your own numbers; 0 turns a part off
+```mermaid
+flowchart LR
+    A[haiku scouts read<br/>every diff, cheap] --> B[Reviewer sizes the budget<br/>by criticality tiers]
+    B --> C[Review spends critical files first]
+    C --> D{Tokens used}
+    D -- each step --> E[One role drops one tier]
+    D -- hard limit --> F[Stop, report what is unread]
 ```
 
-**How it works:** every subagent result reports its token count; the reviewer appends it to `tokens.tsv`, runs `budget.cjs <total>` before each phase, and passes the returned model to the next spawns. It is plain TypeScript, no model calls, and only the script decides.
+| Tier | What is in it | Default cost (`standard`) |
+|---|---|---|
+| **critical** | auth, tenancy, secrets, money, migrations and schema, public endpoints, API contracts, concurrency | 45k each |
+| **important** | shared code, non-trivial logic, CI or deploy, weakened tests | 20k each |
+| **routine** | docs, config, mechanical edits (already read by the scouts) | 2k each |
 
-**Verified:** unit tests for the ladder, floors and hard stop, plus a real run with a tiny step on the demo repo. The transcripts show the security lens and verifier ran on sonnet and the other lenses on haiku, as the script directed.
+`budget = 100k + critical × 45k + important × 20k + routine × 2k`, times a complexity factor (low 0.8, normal 1, high 1.3, rated by the reviewer), plus 60% per extra loop pass, capped at 1.5M.
+
+| PR | Budget |
+|---|---|
+| 3 files: auth, migration, money | 235k |
+| 200-file rename, all routine | 500k |
+| 45 files: 6 critical, 14 important, 25 routine | 700k |
+
+The budget is split into 4 steps. Each step used downgrades one role one tier, in this order: judge, correctness lenses, security lens, then the verifier last (it protects precision). At the limit it stops and lists what is unread, **routine files first, never critical files while others were reviewed**. Floors: judge, security lens and verifier never go below sonnet; lenses never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown. Every downgrade is written into the report.
+
+| Preset | base | critical | important | routine | ceiling |
+|---|---|---|---|---|---|
+| `standard` | 100k | 45k | 20k | 2k | 1.5M |
+| `budget` | 60k | 28k | 12k | 1.2k | 600k |
+| `max` | 150k | 70k | 30k | 3k | 3M |
+
+```bash
+node dist/install.js --token-scale 0.5            # halve every number
+node dist/install.js --token-limit 800000          # your own ceiling for one review (0 = none)
+```
+
+**How it works:** every subagent result reports its token count; the reviewer keeps a running total in `tokens.tsv`, runs `budget.cjs size ...` once after the scan, then `budget.cjs <total>` before each phase and passes the returned models to the next spawns. It is plain TypeScript, no model calls, and only the script decides.
+
+**Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop. A real run on the demo sized itself to 237k from 3 critical and 1 routine file (exactly `100k + 3×45k + 1×2k`) and used 85k. An earlier run with a tiny step proved real model swaps in the transcripts. **Not yet run:** a real 40–50 file PR.
 
 **Honest limits**
-- It counts subagent tokens only. The reviewer's own tokens are not visible to it.
-- It checks between phases, so agents already running in one parallel batch finish first. A single batch can overshoot a limit.
-- The default numbers are starting points. The two demo reviews used about 70k and 110k tokens. Tune them to your plan.
-- It cannot see your account's quota; it only enforces a per-review limit you set.
+- The per-tier costs come from two small demo reviews (about 20–25k tokens per deeply reviewed file). Tune them with `--token-scale` after your first big review.
+- The reviewer rates tiers and complexity itself from the scouts' tags, so it can misjudge; the report shows the tier counts so you can see.
+- It counts subagent tokens only, and checks between phases, so one parallel batch can overshoot.
+- It enforces a per-review limit; it cannot see your account's quota.
 
 ## Token discipline (built in)
 
-- A **token governor** downgrades models automatically as a review gets expensive (see above).
+- A **token governor** sizes the budget by how critical the change is and downgrades models automatically as it gets used up (see above).
 - Default is **one pass**; the 3-pass loop with a top-tier judge is opt-in.
 - Cheap models read, expensive ones judge: haiku scouts, sonnet lenses, opus only for verification.
 - Spawn only what the risk tags call for. Hard budget: 8 subagents per review step (10 per loop pass).

@@ -1,5 +1,5 @@
 {
-  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. tokenBudget: every stepEvery tokens used by the whole review, one role drops one model tier; at hardLimit it stops spawning agents. 0 turns a part off.",
+  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. tokenBudget: the whole review gets one token budget, sized by how CRITICAL the changed files are, not how many there are: base + perCritical x critical files + perImportant x important files + perRoutine x routine files, times complexity, capped at maxLimit, plus loopFactor per extra pass. Split into `steps`; each step used downgrades one role one tier. maxLimit 0 = no cap.",
   "presets": {
     "standard": {
       "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. Single-pass review.",
@@ -20,8 +20,18 @@
       "securityEscalationAgent": "researcher",
       "passes": 1,
       "tokenBudget": {
-        "stepEvery": 200000,
-        "hardLimit": 800000
+        "base": 100000,
+        "perCritical": 45000,
+        "perImportant": 20000,
+        "perRoutine": 2000,
+        "maxLimit": 1500000,
+        "steps": 4,
+        "loopFactor": 0.6,
+        "complexity": {
+          "low": 0.8,
+          "normal": 1,
+          "high": 1.3
+        }
       }
     },
     "max": {
@@ -43,8 +53,18 @@
       "securityEscalationAgent": "security-auditor",
       "passes": 3,
       "tokenBudget": {
-        "stepEvery": 400000,
-        "hardLimit": 1500000
+        "base": 150000,
+        "perCritical": 70000,
+        "perImportant": 30000,
+        "perRoutine": 3000,
+        "maxLimit": 3000000,
+        "steps": 4,
+        "loopFactor": 0.6,
+        "complexity": {
+          "low": 0.8,
+          "normal": 1,
+          "high": 1.3
+        }
       }
     },
     "budget": {
@@ -66,8 +86,18 @@
       "securityEscalationAgent": "researcher",
       "passes": 1,
       "tokenBudget": {
-        "stepEvery": 100000,
-        "hardLimit": 350000
+        "base": 60000,
+        "perCritical": 28000,
+        "perImportant": 12000,
+        "perRoutine": 1200,
+        "maxLimit": 600000,
+        "steps": 4,
+        "loopFactor": 0.6,
+        "complexity": {
+          "low": 0.8,
+          "normal": 1,
+          "high": 1.3
+        }
       }
     },
     "inherit": {
@@ -89,8 +119,18 @@
       "securityEscalationAgent": "researcher",
       "passes": 1,
       "tokenBudget": {
-        "stepEvery": 0,
-        "hardLimit": 800000
+        "base": 100000,
+        "perCritical": 45000,
+        "perImportant": 20000,
+        "perRoutine": 2000,
+        "maxLimit": 1500000,
+        "steps": 4,
+        "loopFactor": 0.6,
+        "complexity": {
+          "low": 0.8,
+          "normal": 1,
+          "high": 1.3
+        }
       }
     }
   }

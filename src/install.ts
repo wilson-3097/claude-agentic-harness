@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { BudgetFile } from "./budget";
+import type { BudgetFile, Sizing } from "./budget";
 
 const root = path.join(__dirname, ".."); // dist/ -> repo root
 export const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"] as const;
@@ -17,7 +17,7 @@ export interface Config {
   judgeFallback: string;
   securityEscalationAgent: string;
   passes: number;
-  tokenBudget?: { stepEvery: number; hardLimit: number };
+  tokenBudget?: Sizing;
 }
 
 export interface LoadOptions {
@@ -26,11 +26,11 @@ export interface LoadOptions {
   sets?: string[];
   passes?: string | number;
   judge?: string;
-  tokenStep?: string;
   tokenLimit?: string;
+  tokenScale?: string;
 }
 
-export function loadConfig({ preset = "standard", configFile, sets = [], passes, judge, tokenStep, tokenLimit }: LoadOptions = {}): Config {
+export function loadConfig({ preset = "standard", configFile, sets = [], passes, judge, tokenLimit, tokenScale }: LoadOptions = {}): Config {
   const all = (JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: Record<string, Config> }).presets;
   let cfg: Config | undefined = configFile ? (JSON.parse(fs.readFileSync(configFile, "utf8")) as Config) : all[preset];
   if (!cfg) throw new Error(`unknown preset "${preset}" (have: ${Object.keys(all).join(", ")})`);
@@ -42,10 +42,12 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   }
   if (passes) cfg.passes = Number(passes);
   if (judge) cfg.judgeAgent = judge;
-  cfg.tokenBudget = { stepEvery: 200000, hardLimit: 800000, ...cfg.tokenBudget };
-  if (tokenStep !== undefined) cfg.tokenBudget.stepEvery = Number(tokenStep);
-  if (tokenLimit !== undefined) cfg.tokenBudget.hardLimit = Number(tokenLimit);
-  for (const v of [cfg.tokenBudget.stepEvery, cfg.tokenBudget.hardLimit]) if (!Number.isFinite(v) || v < 0) throw new Error("token budget numbers must be >= 0");
+  const tb: Sizing = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 }, ...cfg.tokenBudget };
+  const k = tokenScale === undefined ? 1 : Number(tokenScale);
+  if (tokenLimit !== undefined) tb.maxLimit = Number(tokenLimit);
+  if (!Number.isFinite(k) || k <= 0 || !Number.isFinite(tb.maxLimit) || tb.maxLimit < 0) throw new Error("--token-scale must be > 0 and --token-limit >= 0");
+  for (const f of ["base", "perCritical", "perImportant", "perRoutine"] as const) tb[f] = Math.round(tb[f] * k);
+  cfg.tokenBudget = tb;
   for (const a of AGENTS) if (!cfg.models?.[a]) throw new Error(`config has no model for ${a}`);
   if (!Number.isInteger(cfg.passes) || cfg.passes < 1) throw new Error("passes must be an integer >= 1");
   return cfg;
@@ -64,8 +66,7 @@ export function render(name: AgentName, cfg: Config, claudeDir: string): string 
     JUDGE_AGENT: cfg.judgeAgent,
     JUDGE_FALLBACK_SENTENCE: fallback,
     CLAUDE_DIR: claudeDir,
-    TOKEN_STEP: String(cfg.tokenBudget?.stepEvery ?? 0),
-    TOKEN_LIMIT: String(cfg.tokenBudget?.hardLimit ?? 0),
+    TOKEN_CEILING: String(cfg.tokenBudget?.maxLimit ?? 0),
   };
   const out = src
     .replace(/\{\{MODEL:([\w-]+)\}\}/g, (_m, a: AgentName) => cfg.models[a])
@@ -101,14 +102,14 @@ function main(): void {
     else if (k === "--set") opt.sets.push(a[++i] as string);
     else if (k === "--passes") opt.passes = a[++i];
     else if (k === "--judge") opt.judge = a[++i];
-    else if (k === "--token-step") opt.tokenStep = a[++i];
+    else if (k === "--token-scale") opt.tokenScale = a[++i];
     else if (k === "--token-limit") opt.tokenLimit = a[++i];
     else if (k === "--target") target = path.resolve(a[++i] as string);
     else if (k === "--project") project = true;
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
     else if (k === "--claude-md") claudeMd = true;
-    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--token-step N] [--token-limit N] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);
@@ -146,9 +147,10 @@ function main(): void {
   fs.mkdirSync(rr, { recursive: true });
   fs.copyFileSync(path.join(__dirname, "retro.js"), path.join(rr, "retro.cjs"));
   fs.copyFileSync(path.join(__dirname, "budget.js"), path.join(rr, "budget.cjs"));
-  const tb = cfg.tokenBudget ?? { stepEvery: 0, hardLimit: 0 };
   const budgetFile: BudgetFile = {
-    ...tb,
+    sizing: cfg.tokenBudget,
+    stepEvery: 0, // replaced per review by `budget.cjs size`
+    hardLimit: cfg.tokenBudget?.maxLimit ?? 0,
     order: ["judge", "lens", "securityLens", "verifier"],
     floors: { judge: "sonnet", lens: "haiku", securityLens: "sonnet", verifier: "sonnet" },
     models: { judge: cfg.models[cfg.judgeAgent as AgentName] ?? cfg.models.researcher, lens: cfg.models["review-lens"], securityLens: cfg.securityLensModel, verifier: cfg.models["review-verifier"] },

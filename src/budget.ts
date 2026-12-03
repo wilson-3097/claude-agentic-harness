@@ -1,4 +1,5 @@
 // Token governor for the code-reviewer agent. No model calls.
+//   (passes are clamped to 1..3)
 //   node budget.cjs size --critical C --important I --routine R [--complexity low|normal|high] [--passes P] [--out run.json] [--config budget.json]
 //       sizes this review's budget from the PR (after the cheap scouts have read it) and writes the per-run budget file
 //   node budget.cjs <tokens-used-so-far> [run.json]
@@ -8,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export type Role = "judge" | "lens" | "securityLens" | "verifier";
+export type Role = "judge" | "lensImportant" | "lens" | "securityLens" | "verifier";
 export interface Sizing {
   base: number; // tokens every review needs
   perCritical: number; // per critical file: auth, money, schema, tenancy, secrets, public contracts, concurrency (deep review + dependents + security lens)
@@ -44,6 +45,12 @@ const below = (m: string): string | null => {
   return r && r > 1 ? NAME[Math.min(r - 1, 3)] ?? null : null;
 };
 
+/** The loop runs at most 3 passes; anything unusable counts as 1. */
+export const clampPasses = (p: unknown): number => {
+  const n = Math.round(Number(p));
+  return Number.isFinite(n) ? Math.min(3, Math.max(1, n)) : 1;
+};
+
 export interface SizeInput { critical: number; important: number; routine: number; complexity?: "low" | "normal" | "high"; passes?: number }
 
 /** Turns the PR's size into this review's budget file: same shape as the config, with stepEvery and hardLimit filled in. */
@@ -51,11 +58,11 @@ export function size(input: SizeInput, cfg: BudgetFile): BudgetFile & { sizedFro
   const s = cfg.sizing;
   if (!s) throw new Error("budget.json has no sizing section");
   const cx = s.complexity[input.complexity ?? "normal"];
-  const passes = Math.max(1, input.passes ?? 1);
+  const passes = clampPasses(input.passes);
   const raw = (s.base + s.perCritical * input.critical + s.perImportant * input.important + s.perRoutine * input.routine) * cx * (1 + s.loopFactor * (passes - 1));
   const capped = s.maxLimit > 0 ? Math.min(raw, s.maxLimit) : raw;
   const hardLimit = Math.round(Math.max(s.base, capped) / 1000) * 1000;
-  return { ...cfg, hardLimit, stepEvery: Math.max(1000, Math.round(hardLimit / s.steps / 1000) * 1000), sizedFrom: { ...input, estimate: Math.round(raw) } };
+  return { ...cfg, hardLimit, stepEvery: Math.max(1000, Math.round(hardLimit / s.steps / 1000) * 1000), sizedFrom: { ...input, passes, estimate: Math.round(raw) } };
 }
 
 export function plan(used: number, cfg: BudgetFile): Plan {
@@ -63,9 +70,11 @@ export function plan(used: number, cfg: BudgetFile): Plan {
   const downgrades: string[] = [];
   const level = cfg.stepEvery > 0 ? Math.floor(used / cfg.stepEvery) : 0;
   let steps = 0;
+  const judgeRuns = (cfg as { sizedFrom?: { passes?: number } }).sizedFrom?.passes !== 1; // a single pass has no judge to downgrade
+  const order = cfg.order.filter((r) => r !== "judge" || judgeRuns);
   for (let round = 0; steps < level && round < 6; round++) {
     let moved = false;
-    for (const role of cfg.order) {
+    for (const role of order) {
       if (steps >= level) break;
       const next = below(models[role]);
       const floor = rankOf(cfg.floors[role]) ?? 1;
@@ -98,7 +107,7 @@ if (require.main === module) {
       if (!["low", "normal", "high"].includes(cx)) throw new Error("--complexity must be low, normal or high");
       const [critical, important, routine] = ["critical", "important", "routine"].map((n) => Number(flag(n)));
       if ([critical, important, routine].some((v) => v === undefined || !Number.isFinite(v) || (v as number) < 0)) throw new Error("--critical, --important and --routine are required numbers");
-      const out = size({ critical: critical as number, important: important as number, routine: routine as number, complexity: cx as SizeInput["complexity"], passes: Number(flag("passes") ?? 1) }, cfg);
+      const out = size({ critical: critical as number, important: important as number, routine: routine as number, complexity: cx as SizeInput["complexity"], passes: clampPasses(flag("passes")) }, cfg);
       const outFile = flag("out");
       if (outFile) fs.writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
       console.log(JSON.stringify({ hardLimit: out.hardLimit, stepEvery: out.stepEvery, sizedFrom: out.sizedFrom, wrote: outFile ?? null }));

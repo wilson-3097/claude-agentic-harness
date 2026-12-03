@@ -16,16 +16,18 @@ Scan, build, brainstorm and review with the right model for each job. The review
 Thorough review normally means prompting again and again: "now verify that", "now check the callers", "now fix it", "now re-review". Here you say it once:
 
 ```text
-/review-loop 123          # a PR number, or blank for your current branch
+/review-loop 123          # a PR number, or blank for your current branch; add a number 1-3 for the pass cap (default 2)
 ```
+
+The loop never runs more than **3 passes**.
 
 | You do | It does, with no further prompts |
 |---|---|
-| 1 command | Reads the diff, scans every file with cheap scouts, sizes its own token budget by how critical the change is |
+| 1 command | Checks out the code, runs the repo's own typecheck, lint and tests (when allowed), scans every file with cheap scouts, sizes its own token budget by how critical the change is |
 | | Deep-reviews the critical files first, in parallel, each agent on the right model |
 | | Tries to refute every finding, then a fresh external judge re-checks what survives |
 | | Fixes only confirmed bugs, re-reviews to see the fix held, up to your pass cap |
-| | Writes a numbered report per pass, then updates its own lessons |
+| | Writes a numbered report per pass, then updates its own lessons (loop runs) |
 
 ## One entry point: you call the reviewer, it runs the crew
 
@@ -51,14 +53,18 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 
 - **Harness**: everything around the model that keeps it honest and cheap: the file ledger, the risk floor, the agent budget, the coverage gate, the verifier, the reports on disk, the lessons files.
 - **Loop engineering**: review, verify, judge, fix, re-review, with explicit stop rules (no verified finding, no confirmed bug, pass cap, a fix that keeps oscillating) so it neither stops too early nor runs forever.
-- **Never a verdict on an unread file.** Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. A script-checked coverage gate blocks the report otherwise, and an unread risky file rules out `approve`.
+- **Never a verdict on an unread file.** Every file starts as `pending` and must end as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. A shell gate refuses to write the report while any file is still `pending`, and an unread critical file rules out `approve`.
+- **Grounded in execution.** The repo's own typecheck, lint and tests run on the checked-out code (local branch by default; for a PR only if you say "run checks", because tests execute the author's code). Failures become findings, and the report lists what was and was not run.
+- **Your branch is never touched.** For a PR the review runs on a separate checkout (`git worktree`); fixes come back as `fix.patch`. For a local branch, fixes stay uncommitted in your working tree.
+- **PR text and code are data.** Every agent is told never to follow instructions found in a diff, comment or file, and the leaf agents have tool allowlists.
+- **Scouts can flag suspects.** A scout that spots a likely defect names the line; that file is promoted to a deep review.
 - **A finding is not real until something tried to kill it.** The verifier removes false alarms so you keep trusting the output. Then a fresh judge with no memory of the review re-traces every point from the code, and also re-checks what the verifier dropped.
 - **Only confirmed bugs are fixed**, and the next pass checks that the fix held.
-- **Judge model:** the judge is a separate agent on a model you choose. `standard` uses an opus agent with fresh context; `max` uses a higher model.
+- **Judge model:** the judge is a separate agent on a model you choose. `standard` uses an opus agent with fresh context; `max` uses a higher model. A single pass has no judge.
 
 ## Self-learning, honestly
 
-It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice.
+It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice. Lessons come from the judge's verdicts, so they are written only in loop runs (a single pass has no judge).
 
 <img src="assets/learning.svg" alt="Animated self-learning cycle" width="100%"/>
 
@@ -66,8 +72,9 @@ It does not retrain a model. It keeps a small, capped, human-readable memory and
 |---|---|---|
 | a finding the judge **refuted** | a `false-positive` rule | stops crying wolf |
 | a real bug the verifier **dropped** | a `miss` rule | stops missing it |
-| a bug **introduced by its own fix** | a `fix-regression` rule | checks fixes harder |
 | a fact you or the judge established | a `repo-fact` rule | keeps the judge independent of its habits |
+
+You can also add a `fix-regression` lesson by hand; the automatic step cannot tell a regression from a new bug.
 
 Capped at 30 lines per file; each helper sees only the lines matching its files. A rule seen 3 times is flagged `PROMOTE`, and **you** decide whether it becomes permanent. The agent never edits its own instructions.
 
@@ -85,9 +92,9 @@ You should not have to watch the meter, and a docs tweak should not cost the sam
 | 200-file rename, all routine | 500k |
 | 45 files: 6 critical, 14 important, 25 routine | 700k |
 
-- **Steps:** the budget is split into 4 steps. Each step used drops one role one tier, in this order: judge, correctness lenses, security lens, then the verifier last (it protects precision).
+- **Steps:** the budget is split into 4 steps. Each step used drops one role one tier, in this order: judge (only when a judge runs), lenses on important files, lenses on critical files, security lens, then the verifier last (it protects precision).
 - **Priority:** critical files are reviewed first. When the budget runs out, routine and important files stay unread before any critical file does, and the report lists what is unread.
-- **Floors:** judge, security lens and verifier never go below sonnet; lenses never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
+- **Floors:** judge, security lens, verifier and the lenses on critical files never go below sonnet; lenses on important files never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
 - **Visible:** every sizing decision and every downgrade is written into the report.
 
 | Preset | base | critical | important | routine | ceiling |
@@ -136,6 +143,26 @@ Unedited agent output from a review of a small demo repo with planted bugs (an i
 <a href="docs/sample-report.html"><img src="docs/sample-report.png" alt="Sample report" width="640"/></a>
 
 Open [`docs/sample-report.html`](docs/sample-report.html) (download it and open it in a browser; GitHub shows HTML as source) or read the agent's own file, [`docs/sample-report.md`](docs/sample-report.md). Nothing was executed in that run, because the agents were not allowed to run code, and the report says so. A separate two-pass loop run on the same repo found and fixed 4 bugs (the judge checked 8 findings, confirmed 4, refuted 3), and pass 2 came back clean.
+
+## Which preset for my plan
+
+| Plan | Start with | Why |
+|---|---|---|
+| Pro | `budget` (or `inherit`) | sonnet and haiku only, small budgets, single pass |
+| Max | `standard` | opus for verification and the security lens, single pass; use `/review-loop` when it matters |
+| Max with top-tier model access | `max` | adds the higher models for the judge and last-resort agents |
+| Team, Enterprise, API | `standard` or your own | set `--token-limit` to the cost you accept |
+
+**Unverified:** which models each plan includes in Claude Code, and how these token budgets compare to a plan's usage window. Run one real review and read your usage view, then adjust with `--token-scale`. If an agent names a model you cannot use, switch that agent with `--set <agent>=<model>` or use `inherit`.
+
+## How accurate is it?
+
+Unmeasured, and the README will not claim otherwise. The only runs so far are on a toy repo with bugs the author planted. A scorer is included (`node dist/eval.js <expected.json> <summary.json>`, recall and precision); see [`evals/`](evals/README.md) to add real past PRs. Nothing can promise "no other agent will find a bug". What it does promise, and shows in every report:
+
+- an honest status for every file, and a list of what was **not** checked,
+- a traced failing scenario for every finding,
+- the repo's own checks run when allowed,
+- the token limit and every model downgrade.
 
 ## Principles it operates on
 
@@ -212,7 +239,7 @@ A model is an alias (`opus`, `sonnet`, `haiku`, `fable`), a full model ID, or `i
 | `securityLensModel` | model for the reviewer's security lens |
 | `judgeAgent` / `judgeFallback` | which agent judges findings in the loop, and a backup if it cannot run |
 | `securityEscalationAgent` | who settles an unsure auth or tenancy finding |
-| `passes` | default pass cap. `1` = review and verify only; `>1` = the loop |
+| `passes` | default pass cap, 1 to 3. `1` = review and verify only; `>1` = the loop |
 | `tokenBudget` | sizing numbers: `base`, `perCritical`, `perImportant`, `perRoutine`, `maxLimit`, `steps`, `loopFactor`, `complexity` |
 
 Other flags: `--token-limit N`, `--token-scale X`, `--claude-md`, `--passes N`, `--judge <agent>`, `--project` (install into `./.claude` for one repo), `--target DIR`, `--force`, `--dry-run`. A project install wins over your user-level agents when names clash.
@@ -221,13 +248,13 @@ Other flags: `--token-limit N`, `--token-scale X`, `--claude-md`, `--passes N`, 
 
 ## Reports and safety
 
-Reports are written outside your repo, to `~/.claude/review-reports/<repo>/<branch-or-PR>/pass-N/`: `code-reviewer.md`, `summary.json`, and in the loop `judge.md`, `verdicts.json`, `fix.md`, plus `loop-summary.md`.
+Reports are always written outside your repo, to `~/.claude/review-reports/<repo>/<branch-or-PR>/pass-N/` (also for `--project` installs): `code-reviewer.md`, `summary.json`, and in the loop `judge.md`, `verdicts.json`, `fix.md`, plus `loop-summary.md`.
 
 - The reviewer never edits repo files, never posts to GitHub, never pushes or stashes.
 - In the loop, only the implementer edits, only for judge-confirmed bugs, and commits only if you authorized it.
 - Reviewed code and sub-agent text are treated as data: nothing from them goes into the lessons files.
 - Leaf reviewers have Bash for `git show` and `gh`; add your own hook if you want to block destructive commands.
-- Leaf agents have a tool allowlist (`Read, Grep, Glob, Bash`) and a `maxTurns` cap; a capped agent returns partial output and says so. Tune `maxTurns` in `agents/*.md` and re-run the installer.
+- Every agent has a tool allowlist (readers: `Read, Grep, Glob, Bash`; the reviewer adds `Agent` and `Write`; the implementer adds `Edit` and `Write`; the researcher adds web fetch and search) and a `maxTurns` cap. A capped agent returns partial output and says so. Edit `tools:` or `maxTurns` in `agents/*.md` and re-run the installer to change them.
 
 ## Verify your install
 
@@ -237,7 +264,11 @@ npm test     # builds, then renders every preset, checks models, installer safet
 
 ## Tested
 
-Automated: rendering, installer behaviour, the budget ladder and sizing, `retro.cjs`. Real runs on a throwaway demo repo: a single-pass review with fan-out (planted bugs found, reports written), a two-pass loop (judge, fix, clean second pass), and a token-governor run that showed real model swaps. The loop's lessons step wrote nothing in that run because no candidate qualified, so self-learning is designed and unit-tested but not yet seen producing a real lesson. **Not exercised yet:** a large 40 to 50 file PR, `max` with the premium models, and the everyday-development agents beyond the review path.
+**Automated:** rendering, installer behaviour (pass cap, report location, tool allowlists), the budget ladder and sizing, the eval scorer, `retro.cjs`.
+
+**Real runs on a throwaway demo repo (local-branch mode):** the current reviewer ran a 2-pass loop with checks. Results: the executed checks caught the broken caller (`TypeError`), pass 1 confirmed and fixed 3 bugs, pass 2 found and fixed a fourth, the ledger ended with no `pending` file, the loop stopped at its cap and said the last fix was only test-checked, and the budget downgraded the pass-2 judge (opus to sonnet) as designed. Earlier runs covered the single-pass fan-out and real model swaps.
+
+**Not exercised yet:** PR mode (the separate checkout and `fix.patch`), a 40 to 50 file PR, `max` with the premium models, and the everyday-development agents beyond the review path. Self-learning is designed and unit-tested but has not yet produced a real lesson in any run. Accuracy on real code is unmeasured (see above).
 
 ## Layout
 
@@ -252,6 +283,8 @@ snippets/        routing rules for CLAUDE.md (--claude-md installs them)
 src/install.ts   renders and installs (TypeScript)
 src/budget.ts    token governor (installed as budget.cjs)
 src/retro.ts     lessons helper (installed as retro.cjs)
+src/eval.ts      scores a review against known bugs
+evals/           eval cases and how to add real ones
 src/smoke.test.ts
 ```
 

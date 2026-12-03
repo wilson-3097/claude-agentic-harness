@@ -48,12 +48,12 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   if (!Number.isFinite(k) || k <= 0 || !Number.isFinite(tb.maxLimit) || tb.maxLimit < 0) throw new Error("--token-scale must be > 0 and --token-limit >= 0");
   for (const f of ["base", "perCritical", "perImportant", "perRoutine"] as const) tb[f] = Math.round(tb[f] * k);
   cfg.tokenBudget = tb;
+  if (!Number.isInteger(cfg.passes) || cfg.passes < 1 || cfg.passes > 3) throw new Error("passes must be 1, 2 or 3: the loop runs at most 3 passes");
   for (const a of AGENTS) if (!cfg.models?.[a]) throw new Error(`config has no model for ${a}`);
-  if (!Number.isInteger(cfg.passes) || cfg.passes < 1) throw new Error("passes must be an integer >= 1");
   return cfg;
 }
 
-export function render(name: AgentName, cfg: Config, claudeDir: string): string {
+export function render(name: AgentName, cfg: Config, reportsDir: string): string {
   const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
   const fallback = cfg.judgeFallback && cfg.judgeFallback !== cfg.judgeAgent
     ? `If it cannot run (usage limit, model unavailable), use \`${cfg.judgeFallback}\` and say so in the report; if that also fails, leave the items open and say so.`
@@ -65,7 +65,7 @@ export function render(name: AgentName, cfg: Config, claudeDir: string): string 
     SECURITY_ESCALATION_AGENT: cfg.securityEscalationAgent,
     JUDGE_AGENT: cfg.judgeAgent,
     JUDGE_FALLBACK_SENTENCE: fallback,
-    CLAUDE_DIR: claudeDir,
+    REPORTS_DIR: `${reportsDir}/review-reports`,
     TOKEN_CEILING: String(cfg.tokenBudget?.maxLimit ?? 0),
   };
   const out = src
@@ -113,7 +113,9 @@ function main(): void {
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);
-  const display = target === path.join(os.homedir(), ".claude") ? "~/.claude" : target;
+  // Reports never go inside a repository: a project install still keeps them under the user-level config.
+  const reportsBase = project ? path.join(os.homedir(), ".claude") : target;
+  const display = reportsBase === path.join(os.homedir(), ".claude") ? "~/.claude" : reportsBase;
   const agentsDir = path.join(target, "agents");
   const rendered = AGENTS.map((n): [AgentName, string] => [n, render(n, cfg, display)]);
   const changes = rendered.filter(([n, text]) => {
@@ -143,7 +145,7 @@ function main(): void {
     if (!fs.existsSync(dst) || force) fs.copyFileSync(path.join(root, "commands", f), dst);
   }
   if (claudeMd) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
-  const rr = path.join(target, "review-reports");
+  const rr = path.join(reportsBase, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
   fs.copyFileSync(path.join(__dirname, "retro.js"), path.join(rr, "retro.cjs"));
   fs.copyFileSync(path.join(__dirname, "budget.js"), path.join(rr, "budget.cjs"));
@@ -151,9 +153,9 @@ function main(): void {
     sizing: cfg.tokenBudget,
     stepEvery: 0, // replaced per review by `budget.cjs size`
     hardLimit: cfg.tokenBudget?.maxLimit ?? 0,
-    order: ["judge", "lens", "securityLens", "verifier"],
-    floors: { judge: "sonnet", lens: "haiku", securityLens: "sonnet", verifier: "sonnet" },
-    models: { judge: cfg.models[cfg.judgeAgent as AgentName] ?? cfg.models.researcher, lens: cfg.models["review-lens"], securityLens: cfg.securityLensModel, verifier: cfg.models["review-verifier"] },
+    order: ["judge", "lensImportant", "lens", "securityLens", "verifier"],
+    floors: { judge: "sonnet", lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet", verifier: "sonnet" },
+    models: { judge: cfg.models[cfg.judgeAgent as AgentName] ?? cfg.models.researcher, lensImportant: cfg.models["review-lens"], lens: cfg.models["review-lens"], securityLens: cfg.securityLensModel, verifier: cfg.models["review-verifier"] },
   };
   fs.writeFileSync(path.join(rr, "budget.json"), JSON.stringify(budgetFile, null, 2) + "\n");
   console.log(`installed ${changes.length} agent file(s), the /review-loop command and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);

@@ -1,6 +1,7 @@
 // Retro helper for the code-reviewer agent. No model calls.
 //   node retro.cjs <report-folder>            print candidate lessons from pass-*/verdicts.json
 //   node retro.cjs --prune <lessons.md> [30]  enforce the line cap in place (evicts lowest hits, then oldest)
+// (fix-regression lessons are written by hand: the judge's verdicts alone cannot tell a regression from a new bug)
 // A lesson line: - [type] rule | area=<x> | hits=N | last=YYYY-MM-DD | ref=<folder>
 import fs from "node:fs";
 import path from "node:path";
@@ -27,9 +28,7 @@ function readJson<T>(file: string, fallback: T): T {
 export function candidates(folder: string): string[] {
   const out: string[] = [];
   const passes = fs.readdirSync(folder).filter((d) => /^pass-\d+$/.test(d)).sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5)));
-  let prevFixed = 0;
   for (const d of passes) {
-    const n = parseInt(d.slice(5));
     const verdicts = readJson<Verdict[]>(path.join(folder, d, "verdicts.json"), []);
     for (const v of verdicts) {
       const ref = `${d}/${v.id}`;
@@ -37,11 +36,8 @@ export function candidates(folder: string): string[] {
         out.push(`- [false-positive] ${clip(v.summary)} | area=any | hits=1 | last=${today} | ref=${ref}`);
       } else if (v.verdict === "CONFIRMED-BUG" && (v.source === "dropped" || v.source === "question")) {
         out.push(`- [miss] ${clip(v.summary)} | area=any | hits=1 | last=${today} | ref=${ref}`);
-      } else if (v.verdict === "CONFIRMED-BUG" && v.source === "verified" && n > 1 && prevFixed > 0) {
-        out.push(`- [fix-regression] check: ${clip(v.summary)} | area=any | hits=1 | last=${today} | ref=${ref}`);
       }
     }
-    prevFixed = readJson<{ fixed?: number }>(path.join(folder, d, "summary.json"), {}).fixed ?? 0;
   }
   return out;
 }

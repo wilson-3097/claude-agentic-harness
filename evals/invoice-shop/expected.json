@@ -1,0 +1,6 @@
+[
+  {"id": "B1-auth-bypass", "path": "auth.py", "line": 6},
+  {"id": "B2-broken-caller", "path": "api.py", "line": 5},
+  {"id": "B3-truncating-round", "path": "billing.py", "line": 2},
+  {"id": "B4-tax-rounding", "path": "billing.py", "line": 5}
+]

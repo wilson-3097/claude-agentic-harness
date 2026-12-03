@@ -87,7 +87,7 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 | `researcher` | brainstorm, plan, research, root-cause | opus |
 | `deep-thinker`, `security-auditor` | last resort for one hard call | opus (higher in `max`) |
 
-Not just reviews. Add routing rules and Claude hands everyday work to the right agent without you naming it:
+Not just reviews. The routing block (offered during install, recommended) makes Claude size up **every request first** and hand it to the right agent and model, so you never have to say "use this agent":
 
 ```bash
 node dist/install.js --claude-md      # adds a marked block to ~/.claude/CLAUDE.md; safe to re-run

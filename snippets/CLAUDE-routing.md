@@ -2,6 +2,13 @@
 
 Delegate by default so the main session stays free and cheap. Pick the cheapest agent that can do the job.
 
+**Step 0 of every request, in every session:** before acting, size the task and pick who does it.
+1. A few tool calls (lookup, one-line fix, quick question) -> do it inline, no agent.
+2. Otherwise classify it and use the table below. Split independent parts into parallel agents; batch small ones.
+3. Say the choice in one line only when it is not obvious.
+4. Check each result; if it is wrong or low-confidence, escalate one tier, do not retry the same tier.
+5. If I name an agent or model, use that.
+
 | When the work is... | Use | Why |
 |---|---|---|
 | Finding files, grep, listing, log summaries, "where is X used" | `scout` | mechanical, cheapest model |

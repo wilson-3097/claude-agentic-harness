@@ -1,32 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" role="img" aria-label="You call code-reviewer once; it spawns scouts, lenses, verifier, judge and implementer by itself while you keep working">
-<defs>
-<style>
-text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;text-anchor:middle}
-.hub{fill:#312e81;stroke:#a5b4fc;stroke-width:2.5}
-.a{fill:#1e293b;stroke:#6366f1;stroke-width:2;animation:p 8s infinite}
-.t{fill:#e0e7ff;font-size:15px;font-weight:700}
-.m{fill:#94a3b8;font-size:11.5px}
-.ln{stroke:#475569;stroke-width:1.5;stroke-dasharray:4 5;fill:none}
-.you{fill:#0c4a6e;stroke:#38bdf8;stroke-width:2}
-@keyframes p{0%,14%,100%{fill:#1e293b}4%,10%{fill:#4338ca}}
-.busy{animation:b 2.4s ease-in-out infinite}
-@keyframes b{0%,100%{opacity:.35}50%{opacity:1}}
-</style></defs>
-<rect width="900" height="330" rx="16" fill="#0f172a"/>
-<rect class="you" x="20" y="130" width="150" height="70" rx="12"/>
-<text class="t" x="95" y="158">You</text><text class="m" x="95" y="178">one call, then</text><text class="m" x="95" y="192">keep working</text>
-<path class="ln" d="M170 165 H300"/>
-<rect class="hub" x="300" y="120" width="170" height="90" rx="14"/>
-<text class="t" x="385" y="158" style="font-size:17px">code-reviewer</text><text class="m" x="385" y="178">plans, spawns, tracks</text><text class="m" x="385" y="194">writes the verdict</text>
-<circle class="busy" cx="455" cy="134" r="5" fill="#34d399"/>
-<g>
-<path class="ln" d="M470 140 L600 50"/><path class="ln" d="M470 150 L600 105"/><path class="ln" d="M470 165 L600 165"/><path class="ln" d="M470 180 L600 225"/><path class="ln" d="M470 192 L600 282"/>
-<rect class="a" x="600" y="28" width="150" height="44" rx="10"/><text class="t" x="675" y="55">review-scout ×2</text>
-<rect class="a" x="600" y="84" width="150" height="44" rx="10" style="animation-delay:1.5s"/><text class="t" x="675" y="111">review-lens ×4</text>
-<rect class="a" x="600" y="143" width="150" height="44" rx="10" style="animation-delay:3s"/><text class="t" x="675" y="170">review-verifier</text>
-<rect class="a" x="600" y="203" width="150" height="44" rx="10" style="animation-delay:4.5s"/><text class="t" x="675" y="230">judge</text>
-<rect class="a" x="600" y="260" width="150" height="44" rx="10" style="animation-delay:6s"/><text class="t" x="675" y="287">implementer</text>
-</g>
-<text class="m" x="825" y="55">haiku</text><text class="m" x="825" y="111">sonnet</text><text class="m" x="825" y="170">opus</text><text class="m" x="825" y="230">you choose</text><text class="m" x="825" y="287">sonnet</text>
-<text class="m" x="385" y="262" style="font-size:12.5px;fill:#cbd5e1">You never call the helpers.</text><text class="m" x="385" y="280" style="font-size:12.5px;fill:#cbd5e1">The reviewer spawns only what the risk calls for.</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 335" width="900" height="335" role="img" aria-label="You call code-reviewer once and it spawns scouts, lenses, a verifier, a judge and an implementer, then reports back"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d958c"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8590c"/></marker><style>
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#12261f}
+.t{font-size:15px;font-weight:700}.s{font-size:11.5px;fill:#5a6f68}.l{font-size:11px;fill:#5a6f68;font-weight:600}
+.box{fill:#fff;stroke:#c9d8cf;stroke-width:1.5}
+.hot{fill:#dff3ee;stroke:#0f766e;stroke-width:2}
+.ar{stroke:#7d958c;stroke-width:1.8;fill:none}
+.lp{stroke:#e8590c;stroke-width:2;fill:none;stroke-dasharray:6 5}
+.pulse{animation:pl 9s infinite}
+@keyframes pl{0%,12%,100%{fill:#fff;stroke:#c9d8cf}3%,9%{fill:#dff3ee;stroke:#0f766e}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style></defs><rect width="900" height="335" rx="16" fill="#f4f7f2"/><text x="450" y="34" text-anchor="middle" style="font-size:16px;font-weight:800">You call one agent. It runs the crew.</text><rect class="box" x="30" y="150" width="140" height="80" rx="14"/><text class="t" x="100" y="184" text-anchor="middle">You</text><text class="s" x="100" y="202" text-anchor="middle">one command,</text><text class="s" x="100" y="216" text-anchor="middle">then keep working</text><path class="ar" d="M170 190 H268" marker-end="url(#m)"/><text class="l" x="219" y="180" text-anchor="middle">/review-loop</text><rect class="hot" x="270" y="140" width="190" height="100" rx="14"/><text class="t" x="365" y="176" text-anchor="middle" style="font-size:17px">code-reviewer</text><text class="s" x="365" y="196" text-anchor="middle">plans, spawns, tracks</text><text class="s" x="365" y="212" text-anchor="middle">writes the verdict</text><circle cx="445" cy="156" r="5" fill="#15803d"><animate attributeName="opacity" values="1;.3;1" dur="2s" repeatCount="indefinite"/></circle><path class="ar" d="M460 190 C520 190 520 72 584 72" marker-end="url(#m)"/><rect class="box pulse" x="586" y="50" width="284" height="46" rx="10" style="animation-delay:0.0s"/><text class="t" x="600" y="70" style="font-size:13.5px">review-scout</text><text class="s" x="600" y="86">reads every diff</text><text class="l" x="858" y="70" text-anchor="end" style="font-size:11px;fill:#0f766e">haiku</text><path class="ar" d="M460 190 C520 190 520 127 584 127" marker-end="url(#m)"/><rect class="box pulse" x="586" y="105" width="284" height="46" rx="10" style="animation-delay:1.4s"/><text class="t" x="600" y="125" style="font-size:13.5px">review-lens</text><text class="s" x="600" y="141">correctness, contracts, security</text><text class="l" x="858" y="125" text-anchor="end" style="font-size:11px;fill:#0f766e">sonnet / opus</text><path class="ar" d="M460 190 C520 190 520 182 584 182" marker-end="url(#m)"/><rect class="box pulse" x="586" y="160" width="284" height="46" rx="10" style="animation-delay:2.8s"/><text class="t" x="600" y="180" style="font-size:13.5px">review-verifier</text><text class="s" x="600" y="196">tries to refute each finding</text><text class="l" x="858" y="180" text-anchor="end" style="font-size:11px;fill:#0f766e">opus</text><path class="ar" d="M460 190 C520 190 520 237 584 237" marker-end="url(#m)"/><rect class="box pulse" x="586" y="215" width="284" height="46" rx="10" style="animation-delay:4.199999999999999s"/><text class="t" x="600" y="235" style="font-size:13.5px">judge</text><text class="s" x="600" y="251">fresh agent, re-traces from code</text><text class="l" x="858" y="235" text-anchor="end" style="font-size:11px;fill:#0f766e">your choice</text><path class="ar" d="M460 190 C520 190 520 292 584 292" marker-end="url(#m)"/><rect class="box pulse" x="586" y="270" width="284" height="46" rx="10" style="animation-delay:5.6s"/><text class="t" x="600" y="290" style="font-size:13.5px">implementer</text><text class="s" x="600" y="306">fixes confirmed bugs only</text><text class="l" x="858" y="290" text-anchor="end" style="font-size:11px;fill:#0f766e">sonnet</text><text class="l" x="365" y="130" text-anchor="middle">spawns only what the risk needs</text><path class="ar" d="M365 240 V300 H100 V232" stroke-dasharray="4 5" marker-end="url(#m)"/><text class="l" x="232" y="316" text-anchor="middle">report + summary.json when done</text><circle r="6" fill="#e8590c"><animateMotion dur="5s" repeatCount="indefinite" path="M170 190 H270 M460 190 C520 190 520 72 584 72"/></circle></svg>

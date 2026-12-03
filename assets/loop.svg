@@ -1,29 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" width="900" height="280" role="img" aria-label="Loop: review, verify, judge, fix, re-review, learn, then back to review">
-<defs>
-<marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#818cf8"/></marker>
-<style>
-text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
-.n{fill:#1e293b;stroke:#6366f1;stroke-width:2;animation:glow 9s infinite}
-.l{fill:#e0e7ff;font-size:16px;font-weight:600;text-anchor:middle}
-.m{fill:#94a3b8;font-size:12px;text-anchor:middle}
-.c{fill:#a5b4fc;font-size:13px;text-anchor:middle}
-@keyframes glow{0%,13%,100%{fill:#1e293b;stroke:#6366f1}3%,10%{fill:#4338ca;stroke:#a5b4fc}}
-</style></defs>
-<rect width="900" height="280" rx="16" fill="#0f172a"/>
-<path id="p" d="M80 186 H780" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
-<path id="back" d="M780 100 C780 24 80 24 80 100" stroke="#6366f1" stroke-width="2" fill="none" marker-end="url(#ar)" stroke-dasharray="5 5"/>
-<text x="430" y="40" class="c">next run starts smarter: lessons are read before step 1</text>
-<g>
-<rect class="n" x="20" y="112" width="120" height="56" rx="12"/><text class="l" x="80" y="137">Review</text><text class="m" x="80" y="155">scouts + lenses</text>
-<rect class="n" x="160" y="112" width="120" height="56" rx="12" style="animation-delay:1.5s"/><text class="l" x="220" y="137">Verify</text><text class="m" x="220" y="155">try to refute</text>
-<rect class="n" x="300" y="112" width="120" height="56" rx="12" style="animation-delay:3s"/><text class="l" x="360" y="137">Judge</text><text class="m" x="360" y="155">fresh agent</text>
-<rect class="n" x="440" y="112" width="120" height="56" rx="12" style="animation-delay:4.5s"/><text class="l" x="500" y="137">Fix</text><text class="m" x="500" y="155">confirmed only</text>
-<rect class="n" x="580" y="112" width="120" height="56" rx="12" style="animation-delay:6s"/><text class="l" x="640" y="137">Re-review</text><text class="m" x="640" y="155">did the fix hold?</text>
-<rect class="n" x="720" y="112" width="120" height="56" rx="12" style="animation-delay:7.5s"/><text class="l" x="780" y="137">Learn</text><text class="m" x="780" y="155">retro + lessons</text>
-</g>
-<circle r="7" fill="#38bdf8"><animateMotion dur="9s" repeatCount="indefinite" path="M80 186 H780"/></circle>
-<g font-family="sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">
-<text x="450" y="215" style="fill:#cbd5e1;font-size:14px;font-weight:600">Stops when: no verified finding · judge confirms no bug · pass cap reached · fix is oscillating</text>
-<text x="450" y="240" class="m">You typed one command. Everything above ran without another prompt.</text>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 345" width="900" height="345" role="img" aria-label="Loop: scan, size, review, verify, judge, fix, then re-review until clean, with a report and lessons each pass"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d958c"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8590c"/></marker><style>
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#12261f}
+.t{font-size:15px;font-weight:700}.s{font-size:11.5px;fill:#5a6f68}.l{font-size:11px;fill:#5a6f68;font-weight:600}
+.box{fill:#fff;stroke:#c9d8cf;stroke-width:1.5}
+.hot{fill:#dff3ee;stroke:#0f766e;stroke-width:2}
+.ar{stroke:#7d958c;stroke-width:1.8;fill:none}
+.lp{stroke:#e8590c;stroke-width:2;fill:none;stroke-dasharray:6 5}
+.pulse{animation:pl 9s infinite}
+@keyframes pl{0%,12%,100%{fill:#fff;stroke:#c9d8cf}3%,9%{fill:#dff3ee;stroke:#0f766e}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style></defs><rect width="900" height="345" rx="16" fill="#f4f7f2"/><text x="450" y="34" text-anchor="middle" style="font-size:16px;font-weight:800">One command runs the whole loop</text><rect class="box pulse" x="12" y="86" width="100" height="64" rx="12" style="animation-delay:0.0s"/><text class="t" x="62" y="114" text-anchor="middle">Scan</text><text class="s" x="62" y="132" text-anchor="middle" style="font-size:11px">haiku scouts</text><rect class="box pulse" x="164" y="86" width="100" height="64" rx="12" style="animation-delay:1.2s"/><text class="t" x="214" y="114" text-anchor="middle">Size</text><text class="s" x="214" y="132" text-anchor="middle" style="font-size:11px">by criticality</text><rect class="box pulse" x="316" y="86" width="100" height="64" rx="12" style="animation-delay:2.4s"/><text class="t" x="366" y="114" text-anchor="middle">Review</text><text class="s" x="366" y="132" text-anchor="middle" style="font-size:11px">critical first</text><rect class="box pulse" x="468" y="86" width="100" height="64" rx="12" style="animation-delay:3.5999999999999996s"/><text class="t" x="518" y="114" text-anchor="middle">Verify</text><text class="s" x="518" y="132" text-anchor="middle" style="font-size:11px">tries to refute</text><rect class="box pulse" x="620" y="86" width="100" height="64" rx="12" style="animation-delay:4.8s"/><text class="t" x="670" y="114" text-anchor="middle">Judge</text><text class="s" x="670" y="132" text-anchor="middle" style="font-size:11px">fresh agent</text><rect class="box pulse" x="772" y="86" width="100" height="64" rx="12" style="animation-delay:6.0s"/><text class="t" x="822" y="114" text-anchor="middle">Fix</text><text class="s" x="822" y="132" text-anchor="middle" style="font-size:11px">confirmed only</text><path class="ar" d="M112 118 H162" marker-end="url(#m)"/><text class="l" x="138.0" y="108" text-anchor="middle" style="font-size:10px">tags</text><path class="ar" d="M264 118 H314" marker-end="url(#m)"/><text class="l" x="290.0" y="108" text-anchor="middle" style="font-size:10px">budget</text><path class="ar" d="M416 118 H466" marker-end="url(#m)"/><text class="l" x="442.0" y="108" text-anchor="middle" style="font-size:10px">findings</text><path class="ar" d="M568 118 H618" marker-end="url(#m)"/><text class="l" x="594.0" y="108" text-anchor="middle" style="font-size:10px">survivors</text><path class="ar" d="M720 118 H770" marker-end="url(#m)"/><text class="l" x="746.0" y="108" text-anchor="middle" style="font-size:10px">verdicts</text><path class="lp" d="M822 150 V196 H366 V152" marker-end="url(#o)"><animate attributeName="stroke-dashoffset" from="0" to="-22" dur="1.2s" repeatCount="indefinite"/></path><text class="l" x="594.0" y="188" text-anchor="middle" style="fill:#c2410c">re-review: pass 2 to N, until a pass is clean or the cap is hit</text><rect class="box" x="55" y="236" width="300" height="58" rx="12"/><text class="t" x="205" y="262" text-anchor="middle">Report per pass</text><text class="s" x="205" y="280" text-anchor="middle">every file has a status, nothing unread is approved</text><rect class="hot" x="470" y="236" width="385" height="58" rx="12"/><text class="t" x="662" y="262" text-anchor="middle">lessons.md (max 30 lines)</text><text class="s" x="662" y="280" text-anchor="middle">retro writes it, the next run reads it before step 1</text><path class="ar" d="M355 266 H468" marker-end="url(#m)"/><text class="l" x="412" y="258" text-anchor="middle">verdicts</text><circle r="7" fill="#e8590c"><animateMotion dur="9s" repeatCount="indefinite" path="M62 160 H822 V196 H366 V160"/></circle><text x="450" y="326" text-anchor="middle" class="s" style="font-size:12.5px">Stops when: no verified finding, judge confirms no bug, pass cap reached, or a fix keeps oscillating.</text></svg>

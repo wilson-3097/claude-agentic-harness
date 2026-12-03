@@ -54,6 +54,7 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 - The next review reads them first, so you do not re-explain your codebase.
 - Promoting a lesson to a global rule needs **your** approval. Nothing rewrites itself behind your back.
 - Lessons come from real loop runs, so the first review is the weakest and it improves from there.
+- The lessons file is capped so every review stays cheap to start: 20 lines on `budget`, 60 on `standard`, 100 on `max`. Lowest-hit and oldest lessons are dropped first. Change it with `--lessons-cap N`.
 
 ## Spend tokens like you mean it
 

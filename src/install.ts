@@ -17,6 +17,7 @@ export interface Config {
   judgeFallback: string;
   securityEscalationAgent: string;
   passes: number;
+  lessonsCap?: number;
   tokenBudget?: Sizing;
 }
 
@@ -25,12 +26,13 @@ export interface LoadOptions {
   configFile?: string;
   sets?: string[];
   passes?: string | number;
+  lessonsCap?: string;
   judge?: string;
   tokenLimit?: string;
   tokenScale?: string;
 }
 
-export function loadConfig({ preset = "standard", configFile, sets = [], passes, judge, tokenLimit, tokenScale }: LoadOptions = {}): Config {
+export function loadConfig({ preset = "standard", configFile, sets = [], passes, lessonsCap, judge, tokenLimit, tokenScale }: LoadOptions = {}): Config {
   const all = (JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: Record<string, Config> }).presets;
   let cfg: Config | undefined = configFile ? (JSON.parse(fs.readFileSync(configFile, "utf8")) as Config) : all[preset];
   if (!cfg) throw new Error(`unknown preset "${preset}" (have: ${Object.keys(all).join(", ")})`);
@@ -42,6 +44,9 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   }
   if (passes) cfg.passes = Number(passes);
   if (judge) cfg.judgeAgent = judge;
+  if (lessonsCap !== undefined) cfg.lessonsCap = Number(lessonsCap);
+  cfg.lessonsCap ??= 30;
+  if (!Number.isInteger(cfg.lessonsCap) || cfg.lessonsCap < 5 || cfg.lessonsCap > 500) throw new Error("--lessons-cap must be a whole number from 5 to 500");
   const tb: Sizing = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 }, ...cfg.tokenBudget };
   const k = tokenScale === undefined ? 1 : Number(tokenScale);
   if (tokenLimit !== undefined) tb.maxLimit = Number(tokenLimit);
@@ -66,6 +71,7 @@ export function render(name: AgentName, cfg: Config, reportsDir: string): string
     JUDGE_AGENT: cfg.judgeAgent,
     JUDGE_FALLBACK_SENTENCE: fallback,
     REPORTS_DIR: `${reportsDir}/review-reports`,
+    LESSONS_CAP: String(cfg.lessonsCap ?? 30),
     TOKEN_CEILING: String(cfg.tokenBudget?.maxLimit ?? 0),
   };
   const out = src
@@ -101,6 +107,7 @@ function main(): void {
     else if (k === "--config") opt.configFile = a[++i];
     else if (k === "--set") opt.sets.push(a[++i] as string);
     else if (k === "--passes") opt.passes = a[++i];
+    else if (k === "--lessons-cap") opt.lessonsCap = a[++i];
     else if (k === "--judge") opt.judge = a[++i];
     else if (k === "--token-scale") opt.tokenScale = a[++i];
     else if (k === "--token-limit") opt.tokenLimit = a[++i];
@@ -109,7 +116,7 @@ function main(): void {
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
     else if (k === "--claude-md") claudeMd = true;
-    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--judge agent] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--lessons-cap N] [--judge agent] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);
@@ -153,6 +160,7 @@ function main(): void {
   fs.copyFileSync(path.join(__dirname, "feedback.js"), path.join(rr, "feedback.cjs"));
   const budgetFile: BudgetFile = {
     sizing: cfg.tokenBudget,
+    lessonsCap: cfg.lessonsCap,
     stepEvery: 0, // replaced per review by `budget.cjs size`
     hardLimit: cfg.tokenBudget?.maxLimit ?? 0,
     order: ["lensImportant", "lens", "securityLens"], // breadth only; judge and verifier keep their models

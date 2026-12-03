@@ -50,7 +50,7 @@ It does not retrain a model. It keeps a small, capped, human-readable memory and
 
 You can also add a `fix-regression` lesson by hand; the automatic step cannot tell a regression from a new bug.
 
-Capped at 30 lines per file; each helper sees only the lines matching its files. A rule seen 3 times is flagged `PROMOTE`, and **you** decide whether it becomes permanent. The agent never edits its own instructions.
+Capped per file to keep every review's reading cost bounded (`budget` 20, `standard` 60, `max` 100 lines; change with `--lessons-cap N`); each helper sees only the lines matching its files. A rule seen 3 times is flagged `PROMOTE`, and **you** decide whether it becomes permanent. The agent never edits its own instructions.
 
 ## Token budget: sized to the PR, then self-downgrading
 

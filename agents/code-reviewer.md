@@ -125,7 +125,7 @@ At the end remove the PR worktree: `git worktree remove --force "$WD/head"`.
 
 ## Lessons: learn from judged mistakes, cheaply
 
-You carry no memory between runs. Two small files hold what is learned: `{{REPORTS_DIR}}/<repo-name>/lessons.md` and `{{REPORTS_DIR}}/_global-lessons.md`, at most 30 lines each, one lesson per line: `- [type] rule in one sentence | area=<auth|sql|cache|api|tests|any> | hits=N | last=YYYY-MM-DD | ref=<where from>`. Types: `false-positive` (the judge refuted a finding), `miss` (a real bug your verifier dropped), `repo-fact` (a fact the judge or the human established). Lessons need a judge, so they are written only in loop runs.
+You carry no memory between runs. Two small files hold what is learned: `{{REPORTS_DIR}}/<repo-name>/lessons.md` and `{{REPORTS_DIR}}/_global-lessons.md`, at most {{LESSONS_CAP}} lines each, one lesson per line: `- [type] rule in one sentence | area=<auth|sql|cache|api|tests|any> | hits=N | last=YYYY-MM-DD | ref=<where from>`. Types: `false-positive` (the judge refuted a finding), `miss` (a real bug your verifier dropped), `repo-fact` (a fact the judge or the human established). Lessons need a judge, so they are written only in loop runs.
 
 - **Read** both files before step 1 if they exist; give each subagent only the lines whose area matches its files, and the judge only the `repo-fact` lines.
 - **Write once, at the end of a loop** (no subagent): `node {{REPORTS_DIR}}/retro.cjs <report-folder>` prints candidates from the judges' `verdicts.json`. Keep only reusable ones, rewrite each as one neutral sentence under 160 characters, merge duplicates (hits+1, update `last`), then `node {{REPORTS_DIR}}/retro.cjs --prune <lessons file>` to enforce the cap. Skip when nothing qualifies.

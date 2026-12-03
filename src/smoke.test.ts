@@ -112,3 +112,11 @@ const f = path.join(dir, "rep", "pass-1"); fs.mkdirSync(f, { recursive: true });
 fs.writeFileSync(path.join(f, "verdicts.json"), JSON.stringify([{ id: "R1-1", source: "verified", verdict: "REFUTED", summary: "Guard exists upstream" }]));
 assert.match(execFileSync("node", [path.join(dir, "review-reports", "retro.cjs"), path.join(dir, "rep")], { encoding: "utf8" }), /\[false-positive\] Guard exists upstream/);
 console.log("smoke ok");
+
+// lessons cap: per preset, overridable, validated, rendered into the reviewer
+assert.equal(loadConfig({ preset: "budget" }).lessonsCap, 20);
+assert.equal(loadConfig({ preset: "max" }).lessonsCap, 100);
+assert.equal(loadConfig({ preset: "standard", lessonsCap: "45" }).lessonsCap, 45);
+assert.throws(() => loadConfig({ lessonsCap: "2" }));
+assert.match(render("code-reviewer", loadConfig({ preset: "standard" }), "/x"), /at most 60 lines each/);
+console.log("lessons cap ok");

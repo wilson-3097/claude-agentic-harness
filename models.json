@@ -19,6 +19,7 @@
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
+      "lessonsCap": 60,
       "tokenBudget": {
         "base": 100000,
         "perCritical": 45000,
@@ -52,6 +53,7 @@
       "judgeFallback": "deep-thinker",
       "securityEscalationAgent": "security-auditor",
       "passes": 3,
+      "lessonsCap": 100,
       "tokenBudget": {
         "base": 150000,
         "perCritical": 70000,
@@ -85,6 +87,7 @@
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
+      "lessonsCap": 20,
       "tokenBudget": {
         "base": 60000,
         "perCritical": 28000,
@@ -118,6 +121,7 @@
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
+      "lessonsCap": 60,
       "tokenBudget": {
         "base": 100000,
         "perCritical": 45000,

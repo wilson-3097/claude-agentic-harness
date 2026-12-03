@@ -23,6 +23,7 @@ export interface Sizing {
 }
 export interface BudgetFile {
   sizing?: Sizing;
+  lessonsCap?: number;
   stepEvery: number; // 0 = never downgrade
   hardLimit: number; // 0 = no hard stop
   order: Role[]; // least damaging first

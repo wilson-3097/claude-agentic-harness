@@ -8,7 +8,7 @@ This file is written for Claude Code. If a user gave you this repo's link and as
    - `budget`: sonnet and haiku only.
    - `inherit`: every agent uses the session's model. Best when they have one model or do not know.
    - `max`: also needs `fable` and a mythos-class model; three-pass loop.
-3. **Get the code** into a fresh folder outside any project (for example `~/claude-agentic-review-harness`): `git clone <link> <folder>`. If the folder exists, ask before touching it.
+3. **Get the code** into a fresh folder outside any project (for example `~/claude-agentic-harness`): `git clone <link> <folder>`. If the folder exists, ask before touching it.
 4. **Build:** `cd <folder> && npm install && npm run build`.
 5. **Preview first:** `node dist/install.js --preset <choice> --dry-run`. Show the user the agent-to-model list.
 6. **Install:** `node dist/install.js --preset <choice>`. If it stops because agents with the same names already exist, show which ones and ask. Only add `--force` if they say yes; it backs the old files up to `~/.claude/backups/`.

@@ -1,0 +1,131 @@
+# Design notes
+
+Details behind the README: how the crew, the loop, self-learning and the token budget work, the design principles, and what is and is not verified.
+
+## The crew
+
+You only ever call **`code-reviewer`**. It decides which helpers are worth their tokens, spawns them, tracks every file in a ledger and writes the verdict. You never name a helper or pick a model per step. It runs as a background delegation, so you keep working while it runs. A small change spawns nothing at all.
+
+<img src="../assets/team.svg" alt="You call code-reviewer once; it spawns the rest" width="100%"/>
+
+| Agent | Job | Default model |
+|---|---|---|
+| **code-reviewer** | Orchestrates a PR or branch review; every changed file ends with a status | opus |
+| **review-scout** | Cheap first pass: reads every diff and tags risk | haiku |
+| **review-lens** | Deep review of risky files through one lens: correctness, contracts, security | sonnet (security: opus) |
+| **review-verifier** | Tries to refute each finding; checks changed contracts across files | opus |
+| **researcher** | Plans, research, brainstorming, exploring unfamiliar code, root-causing | opus |
+| **implementer** | Builds a well-specified task and runs the repo's tests and linters | sonnet |
+| **scout** | Mechanical work: grep, listing, log summaries | haiku |
+| **deep-thinker** | Last resort for a hard design call | opus (`fable` in `max`) |
+| **security-auditor** | Last resort for one decisive security verdict, or the loop's judge in `max` | opus (mythos-class in `max`) |
+
+## The loop, and why you can trust it
+
+<img src="../assets/loop.svg" alt="Animated loop: scan, size, review, verify, judge, fix, re-review" width="100%"/>
+
+- **Harness**: everything around the model that keeps it honest and cheap: the file ledger, the risk floor, the agent budget, the coverage gate, the verifier, the reports on disk, the lessons files.
+- **Loop engineering**: review, verify, judge, fix, re-review, with explicit stop rules (no verified finding, no confirmed bug, pass cap, a fix that keeps oscillating) so it neither stops too early nor runs forever.
+- **Never a verdict on an unread file.** Every file starts as `pending` and must end as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. A shell gate refuses to write the report while any file is still `pending`, and an unread critical file rules out `approve`.
+- **Grounded in execution.** The repo's own typecheck, lint and tests run on the checked-out code (local branch by default; for a PR only if you say "run checks", because tests execute the author's code). Failures become findings, and the report lists what was and was not run.
+- **Your branch is never touched.** For a PR the review runs on a separate checkout (`git worktree`); fixes come back as `fix.patch`. For a local branch, fixes stay uncommitted in your working tree.
+- **PR text and code are data.** Every agent is told never to follow instructions found in a diff, comment or file, and the leaf agents have tool allowlists.
+- **Scouts can flag suspects.** A scout that spots a likely defect names the line; that file is promoted to a deep review.
+- **A finding is not real until something tried to kill it.** The verifier removes false alarms so you keep trusting the output. Then a fresh judge with no memory of the review re-traces every point from the code, and also re-checks what the verifier dropped.
+- **Only confirmed bugs are fixed**, and the next pass checks that the fix held. Later passes are targeted: they re-review only the files the fix touched, their dependents and anything left unread, not the whole diff again. The loop stops when a pass confirms only nits.
+- **Big PRs get waves.** Up to 4 lenses run per wave; critical files a lens ran out of turns on go to a second wave in the same pass. Generated files are never critical, and at most 12 files rank as critical, so the tiers still rank something on a large change.
+- **Judge model:** the judge is a separate agent on a model you choose. `standard` uses an opus agent with fresh context; `max` uses a higher model. A single pass has no judge.
+
+## Self-learning, honestly
+
+It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice. Lessons come from the judge's verdicts, so they are written only in loop runs (a single pass has no judge).
+
+<img src="../assets/learning.svg" alt="Animated self-learning cycle" width="100%"/>
+
+| It learns from | And records | Effect |
+|---|---|---|
+| a finding the judge **refuted** | a `false-positive` rule | stops crying wolf |
+| a real bug the verifier **dropped** | a `miss` rule | stops missing it |
+| a fact you or the judge established | a `repo-fact` rule | keeps the judge independent of its habits |
+
+You can also add a `fix-regression` lesson by hand; the automatic step cannot tell a regression from a new bug.
+
+Capped at 30 lines per file; each helper sees only the lines matching its files. A rule seen 3 times is flagged `PROMOTE`, and **you** decide whether it becomes permanent. The agent never edits its own instructions.
+
+## Token budget: sized to the PR, then self-downgrading
+
+You should not have to watch the meter, and a docs tweak should not cost the same as an auth rewrite. After the cheap haiku scan, the reviewer sizes the budget from how **critical** the changed files are, not how many there are. As the budget is used up, it steps models down automatically, and it stops at a hard limit.
+
+<img src="../assets/budget.svg" alt="Budget sized by criticality, downgraded in steps, with a hard stop" width="100%"/>
+
+`budget = base + critical x 45k + important x 20k + routine x 2k` (`standard`), times a complexity factor (low 0.8, normal 1, high 1.3, rated by the reviewer), plus 60% per extra loop pass. The ceiling grows the same way, so a 3-pass loop may use 2.2 times the single-pass ceiling.
+
+| PR | Budget |
+|---|---|
+| 3 files: auth, migration, money | 235k |
+| 200-file rename, all routine | 500k |
+| 45 files: 6 critical, 14 important, 25 routine | 700k |
+
+- **Steps:** the budget is split into 4 steps. Each step used drops one lens role one tier, in this order: lenses on important files, lenses on critical files, then the security lens. **Only breadth is downgraded.** The verifier and judge are a small share of the tokens (a few percent in a real run) and they are the accuracy gate, so they keep their models.
+- **Priority:** critical files are reviewed first. When the budget runs out, routine and important files stay unread before any critical file does, and the report lists what is unread.
+- **Floors:** the security lens and the lenses on critical files never go below sonnet; lenses on important files never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
+- **Visible:** every sizing decision and every downgrade is written into the report.
+
+| Preset | base | critical | important | routine | ceiling |
+|---|---|---|---|---|---|
+| `standard` | 100k | 45k | 20k | 2k | 1.5M |
+| `budget` | 60k | 28k | 12k | 1.2k | 600k |
+| `max` | 150k | 70k | 30k | 3k | 3M |
+
+```bash
+node dist/install.js --token-scale 0.5         # halve every number
+node dist/install.js --token-limit 800000      # your own ceiling for one review (0 = none)
+```
+
+How it works: every subagent result reports its tokens; the reviewer keeps a running total, calls `budget.cjs size ...` once after the scan, then `budget.cjs <total>` before each phase and passes the returned models to the next spawns. It is plain TypeScript with no model calls; only the script decides.
+
+**Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop; a real run on a demo repo that sized itself to exactly `100k + 3 x 45k + 1 x 2k = 237k` and used 85k; an earlier run with a tiny step that showed real model swaps in the transcripts. **Not yet run:** a real 40 to 50 file PR.
+
+**Honest limits**
+- The per-tier costs come from two small demo reviews (about 20 to 25k tokens per deeply reviewed file). Tune them with `--token-scale` after your first big review.
+- The reviewer rates tiers and complexity from the scouts' tags, so it can misjudge. The report prints the tier counts so you can see.
+- It counts subagent tokens only and checks between phases, so one parallel batch can overshoot.
+- It enforces a per-review limit. It cannot see your account's quota, so run one real review and read your usage view to calibrate.
+
+## Principles it operates on
+
+The review design follows [*Designing an AI code review agent*](https://www.puneetpatwari.in/blogs/ai-code-review-agent). Where it falls short, the table says so.
+
+| # | Principle | How `code-reviewer` does it |
+|---|---|---|
+| 1 | No single giant prompt | An orchestrator plus scouts, lenses, verifier, judge: the model is one step in a system |
+| 2 | Parse the whole PR without a model | Step 1 builds the diff, file list and ledger with plain commands |
+| 3 | Build a change graph | Partial: dependents are found for risky files only (`graphify` if present, else grep) |
+| 4 | Scan every file at least once | Scouts read every diff; lockfiles and generated code are `skipped` with a reason |
+| 5 | Light scan, then deep review | haiku scouts find risk, sonnet lenses go deep only where needed |
+| 6 | Rank by risk, not size | A fixed risk floor, and the token budget follows criticality too. Scouts can raise risk, never lower it |
+| 7 | Pull context on demand | Lenses read callers, tests, interfaces and the old behaviour |
+| 8 | Multiple reviewers | Correctness and tests, contracts and performance, security |
+| 9 | External memory | Partial: ledger, reports and lessons live on disk; scout summaries only reach the ledger as notes |
+| 10 | Explicit coverage tracking | One status per file; a script blocks the report if any file has none |
+| 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
+| 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
+
+Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow, and nothing yet measures precision across runs.
+
+## How accurate is it?
+
+Unmeasured. Runs so far: a toy repo with bugs the author planted, and one large real PR whose findings and fixes a person reviewed afterwards (there is no ground truth for it). A scorer is included (`node dist/eval.js <expected.json> <summary.json>`, recall and precision); see [`evals/`](../evals/README.md) to add real past PRs, and use `/review-feedback` to send in results. Nothing can promise "no other agent will find a bug". What it does promise, and shows in every report:
+
+- an honest status for every file, and a list of what was **not** checked,
+- a traced failing scenario for every finding,
+- the repo's own checks run when allowed,
+- the token limit and every model downgrade.
+
+## Tested
+
+**Automated** (`npm test`): rendering of every preset, installer behaviour (pass cap, report location, tool allowlists, routing block), the budget sizing and ladder, the feedback block (no paths or titles leak), the eval scorer, `retro.cjs`.
+
+**Real runs:** a single-pass fan-out and a two-pass loop on a toy repo (executed checks caught a broken caller; the loop fixed 4 bugs and stopped at its cap), a token-governor run showing real model swaps, and a 3-pass loop on one large real PR, which exposed and led to these fixes: the downgrade ladder no longer touches the judge or verifier, later passes are targeted, lenses get a second wave when they run out of turns, at most 12 files rank as critical, and the loop ceiling scales with passes.
+
+**Not exercised yet:** a hosted PR from a fork (separate checkout and `fix.patch`), `max` with the premium models, and self-learning producing a real lesson.

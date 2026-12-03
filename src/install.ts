@@ -75,8 +75,8 @@ export function render(name: AgentName, cfg: Config, reportsDir: string): string
   return out;
 }
 
-const START = "<!-- claude-agentic-review-harness:start -->";
-const END = "<!-- claude-agentic-review-harness:end -->";
+const START = "<!-- claude-agentic-harness:start -->";
+const END = "<!-- claude-agentic-harness:end -->";
 
 /** Adds or refreshes the routing block in a CLAUDE.md, between markers; never touches the rest of the file. */
 export function addRouting(file: string): string {
@@ -142,13 +142,15 @@ function main(): void {
   fs.mkdirSync(cmdDir, { recursive: true });
   for (const f of fs.readdirSync(path.join(root, "commands"))) {
     const dst = path.join(cmdDir, f);
-    if (!fs.existsSync(dst) || force) fs.copyFileSync(path.join(root, "commands", f), dst);
+    const text = fs.readFileSync(path.join(root, "commands", f), "utf8").replace(/\{\{REPORTS_DIR\}\}/g, `${display}/review-reports`);
+    if (!fs.existsSync(dst) || force) fs.writeFileSync(dst, text);
   }
   if (claudeMd) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
   const rr = path.join(reportsBase, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
   fs.copyFileSync(path.join(__dirname, "retro.js"), path.join(rr, "retro.cjs"));
   fs.copyFileSync(path.join(__dirname, "budget.js"), path.join(rr, "budget.cjs"));
+  fs.copyFileSync(path.join(__dirname, "feedback.js"), path.join(rr, "feedback.cjs"));
   const budgetFile: BudgetFile = {
     sizing: cfg.tokenBudget,
     stepEvery: 0, // replaced per review by `budget.cjs size`

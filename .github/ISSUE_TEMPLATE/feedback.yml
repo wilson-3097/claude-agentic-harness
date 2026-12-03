@@ -1,0 +1,30 @@
+name: Review feedback
+description: Share how a review went (no code, file names or company details)
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: "Please do not paste code, file paths, PR text or repo names. Counts only."
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Preset
+      options: [standard, budget, inherit, max, custom]
+    validations: {required: true}
+  - type: dropdown
+    id: plan
+    attributes:
+      label: Claude plan
+      options: [Pro, Max, Team or Enterprise, API, Other]
+    validations: {required: true}
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Output of /review-feedback
+      description: Paste the whole block, including your three judgement lines.
+    validations: {required: true}
+  - type: textarea
+    id: notes
+    attributes:
+      label: What went wrong or surprised you
+      description: Describe in words. No code or names.

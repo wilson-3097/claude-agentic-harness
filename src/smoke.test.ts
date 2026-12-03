@@ -43,7 +43,7 @@ run("--preset", "budget", "--claude-md");
 run("--preset", "budget", "--claude-md");
 const mdText = fs.readFileSync(md, "utf8");
 assert.ok(mdText.startsWith("# mine\nkeep me\n"));
-assert.equal(mdText.split("claude-agentic-review-harness:start").length - 1, 1);
+assert.equal(mdText.split("claude-agentic-harness:start").length - 1, 1);
 // token governor: sizing from the PR, ladder, floors, hard stop, input validation
 const sz = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 } };
 const bf0: BudgetFile = { sizing: sz, stepEvery: 0, hardLimit: 0, order: ["lensImportant", "lens", "securityLens"],
@@ -94,6 +94,15 @@ execFileSync("node", [path.join(__dirname, "install.js"), "--project", "--preset
 assert.ok(fs.existsSync(path.join(proj, ".claude", "agents", "scout.md")));
 assert.ok(!fs.existsSync(path.join(proj, ".claude", "review-reports"))); // reports never land inside the repo
 assert.ok(fs.existsSync(path.join(home, ".claude", "review-reports", "budget.cjs")));
+// feedback block: counts only, nothing identifying
+const fb = path.join(dir, "fbrun", "pass-1"); fs.mkdirSync(fb, { recursive: true });
+fs.writeFileSync(path.join(fb, "summary.json"), JSON.stringify({ pass: 1, verdict: "changes needed", filesTotal: 45, status: { "needs-human": 2 }, reported: 3, dropped: 1,
+  findings: [{ id: "R1-1", path: "secret/auth.py", title: "customer-specific finding title" }], judge: { judged: 4, confirmedBug: 2, refuted: 1, unsure: 1 }, fixed: 2,
+  agentsUsed: { scouts: 2, lenses: 4 }, tokens: { limit: 700000, used: 512345, state: "degraded", downgrades: ["lensImportant: sonnet -> haiku"], tiers: { critical: 6, important: 14, routine: 25 } } }));
+const fbOut = execFileSync("node", [path.join(rrDir, "feedback.cjs"), path.join(dir, "fbrun")], { encoding: "utf8" });
+assert.match(fbOut, /Files changed: 31-60/); assert.match(fbOut, /512345 of limit 700000/); assert.match(fbOut, /\| 1 \| 3 \| 1 \| 4 \| 2 \| 1 \| 1 \| 2 \|/);
+assert.ok(!/auth\.py|secret|customer/.test(fbOut), "feedback must not leak paths or titles");
+assert.ok(fs.readFileSync(path.join(dir, "commands", "review-feedback.md"), "utf8").includes(rrDir.replace(/\\/g, "/")) || fs.readFileSync(path.join(dir, "commands", "review-feedback.md"), "utf8").includes("review-reports/feedback.cjs"));
 // eval scoring
 const sc = score([{ id: "B1", path: "auth.py", line: 6 }, { id: "B2", path: "x/api.py", line: 5 }, { id: "B3", path: "billing.py" }], [{ path: "auth.py:7" }, { path: "billing.py:2" }, { path: "other.py:1" }]);
 assert.deepEqual([sc.matched, sc.missed], [["B1", "B3"], ["B2"]]);

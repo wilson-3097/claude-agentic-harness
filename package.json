@@ -1,5 +1,5 @@
 {
-  "name": "claude-agentic-review-harness",
+  "name": "claude-agentic-harness",
   "version": "1.0.0",
   "description": "Configurable Claude Code review agents with a verify, judge, fix, learn loop",
   "license": "MIT",

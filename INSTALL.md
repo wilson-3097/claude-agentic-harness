@@ -4,9 +4,9 @@ This file is written for Claude Code. If a user gave you this repo's link and as
 
 1. **Check the basics.** Run `node -v` (need 18 or newer) and `git --version`. If either is missing, tell the user and stop.
 2. **Ask one question, then wait:** which models can they use? Offer these presets and recommend `standard` if they are unsure:
-   - `standard`: opus, sonnet, haiku. One review pass.
-   - `budget`: sonnet and haiku only.
-   - `inherit`: every agent uses the session's model. Best when they have one model or do not know.
+   - `standard`: opus, sonnet, haiku. Two-pass loop.
+   - `budget`: sonnet and haiku only. Two-pass loop, smaller budgets.
+   - `inherit`: every agent uses the session's model. Best when they have one model or do not know. Two-pass loop.
    - `max`: also needs `fable` and a mythos-class model; three-pass loop.
 3. **Get the code** into a fresh folder outside any project (for example `~/claude-agentic-harness`): `git clone <link> <folder>`. If the folder exists, ask before touching it.
 4. **Build:** `cd <folder> && npm install && npm run build`.

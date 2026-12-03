@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 320" width="940" height="320" role="img" aria-label="Before: five follow-up prompts. Now: one command that runs the whole review loop"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d958c"/></marker><style>
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#12261f}
+.t{font-size:15px;font-weight:700}.s{font-size:12px;fill:#5a6f68}.l{font-size:11px;fill:#5a6f68;font-weight:600}
+.b{fill:#fff;stroke:#c9d8cf;stroke-width:1.5}
+.m1{opacity:0;animation:pop 8s infinite}.m2{animation-delay:.8s}.m3{animation-delay:1.6s}.m4{animation-delay:2.4s}.m5{animation-delay:3.2s}
+@keyframes pop{0%{opacity:0;transform:translateY(8px)}6%,60%{opacity:1;transform:none}70%,100%{opacity:1}}
+.go{animation:go 8s infinite}
+@keyframes go{0%,40%{opacity:0}48%,100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.m1,.go{animation:none;opacity:1}}
+</style></defs><rect width="940" height="320" rx="16" fill="#f4f7f2"/><text x="165" y="50" text-anchor="middle" class="t" style="fill:#c0392b;font-size:16px">Before: 5 follow-up prompts</text><g class="m1 m1"><rect x="130" y="82" width="210" height="34" rx="17" fill="#7d958c" stroke="#c9d8cf"/><text x="235.0" y="104" text-anchor="middle" style="font-size:13px;font-weight:600;fill:#fff">now verify that</text></g><g class="m1 m2"><rect x="40" y="128" width="210" height="34" rx="17" fill="#fff" stroke="#c9d8cf"/><text x="145.0" y="150" text-anchor="middle" style="font-size:13px;font-weight:600;fill:#12261f">now check the callers</text></g><g class="m1 m3"><rect x="130" y="174" width="210" height="34" rx="17" fill="#7d958c" stroke="#c9d8cf"/><text x="235.0" y="196" text-anchor="middle" style="font-size:13px;font-weight:600;fill:#fff">now fix it</text></g><g class="m1 m4"><rect x="40" y="220" width="210" height="34" rx="17" fill="#fff" stroke="#c9d8cf"/><text x="145.0" y="242" text-anchor="middle" style="font-size:13px;font-weight:600;fill:#12261f">now re-review</text></g><g class="m1 m5"><rect x="130" y="266" width="210" height="34" rx="17" fill="#7d958c" stroke="#c9d8cf"/><text x="235.0" y="288" text-anchor="middle" style="font-size:13px;font-weight:600;fill:#fff">did you miss anything?</text></g>
+<path d="M360 200 H470" stroke="#7d958c" stroke-width="2" marker-end="url(#m)"/><text x="415" y="190" text-anchor="middle" class="l">now</text>
+<text x="690" y="50" text-anchor="middle" class="t" style="fill:#0f766e;font-size:16px">Now: one command</text>
+<rect x="480" y="76" width="420" height="54" rx="12" fill="#12261f"/><text x="506" y="110" style="font-size:20px;font-family:ui-monospace,Menlo,monospace;fill:#7ce3d3;font-weight:700">/review-loop 123</text>
+<g class="go"><rect x="480" y="146" width="420" height="124" rx="12" class="b" style="fill:#dff3ee;stroke:#0f766e"/>
+<text x="500" y="172" class="t" style="font-size:13.5px">scans, reviews in parallel, verifies,</text><text x="500" y="192" class="t" style="font-size:13.5px">judges, fixes, re-reviews, reports,</text><text x="500" y="212" class="t" style="font-size:13.5px">and learns for next time.</text>
+<text x="500" y="244" class="s" style="font-size:12.5px;fill:#0f766e;font-weight:700">0 follow-up prompts. You keep working.</text></g></svg>

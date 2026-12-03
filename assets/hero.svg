@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230" width="900" height="230" role="img" aria-label="claude-agentic-harness: one command runs scan, review, verify, judge, fix and learn"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d958c"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8590c"/></marker><style>
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#12261f}
+.t{font-size:15px;font-weight:700}.s{font-size:11.5px;fill:#5a6f68}.l{font-size:11px;fill:#5a6f68;font-weight:600}
+.box{fill:#fff;stroke:#c9d8cf;stroke-width:1.5}
+.hot{fill:#dff3ee;stroke:#0f766e;stroke-width:2}
+.ar{stroke:#7d958c;stroke-width:1.8;fill:none}
+.lp{stroke:#e8590c;stroke-width:2;fill:none;stroke-dasharray:6 5}
+.pulse{animation:pl 9s infinite}
+@keyframes pl{0%,12%,100%{fill:#fff;stroke:#c9d8cf}3%,9%{fill:#dff3ee;stroke:#0f766e}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style></defs><rect width="900" height="230" rx="16" fill="#f4f7f2"/>
+<text x="450" y="78" text-anchor="middle" style="font-size:44px;font-weight:800;letter-spacing:-1px">claude-agentic-harness</text>
+<rect x="330" y="92" width="240" height="4" rx="2" fill="#0f766e"/>
+<text x="450" y="128" text-anchor="middle" style="font-size:18px;fill:#3d5a51">One command. A crew of agents. Reviews that check themselves.</text>
+<g>
+<rect class="box pulse" x="120" y="156" width="130" height="40" rx="20"/><text class="s" x="185" y="181" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#12261f">scan and size</text>
+<rect class="box pulse" x="270" y="156" width="130" height="40" rx="20" style="animation-delay:1.5s"/><text x="335" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">review</text>
+<rect class="box pulse" x="420" y="156" width="130" height="40" rx="20" style="animation-delay:3s"/><text x="485" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">verify and judge</text>
+<rect class="box pulse" x="570" y="156" width="130" height="40" rx="20" style="animation-delay:4.5s"/><text x="635" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">fix and recheck</text>
+<rect class="box pulse" x="720" y="156" width="80" height="40" rx="20" style="animation-delay:6s"/><text x="760" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">learn</text>
+</g>
+<circle r="6" fill="#e8590c"><animateMotion dur="9s" repeatCount="indefinite" path="M150 216 H760"/></circle>
+<path d="M150 216 H760" stroke="#c9d8cf" stroke-width="2" stroke-dasharray="3 6"/></svg>

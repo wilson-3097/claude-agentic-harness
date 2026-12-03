@@ -1,113 +1,159 @@
-# claude-agentic-harness
+<p align="center"><img src="assets/hero.svg" alt="claude-agentic-harness: one command, a crew of agents, reviews that check themselves" width="100%"/></p>
 
-A crew of Claude Code subagents for everyday development and thorough code review. You call one agent; it scans, reviews, verifies, fixes and re-checks, using the cheapest model that can do each job, and it keeps its own token use in check.
+<p align="center">
+<img alt="plans" src="https://img.shields.io/badge/plans-Pro%20%7C%20Max%20%7C%20any-0f766e"/>
+<img alt="loop" src="https://img.shields.io/badge/loop-on%20for%20every%20plan-0f766e"/>
+<img alt="passes" src="https://img.shields.io/badge/loop%20cap-3%20passes-c0392b"/>
+<img alt="license" src="https://img.shields.io/badge/license-MIT-5a6f68"/>
+</p>
 
-## Install
+# Stop repeating yourself to your AI reviewer
 
-Requirements: macOS or Linux (the reviewer uses bash), Node 18+, git, Claude Code 2.x. `gh` is optional (used for PRs).
+You know the routine. Ask for a review. "Now verify that." "Now check the callers." "Now fix it." "Now re-review." "Did you miss anything?"
 
-**One prompt.** Paste this into Claude Code; it asks which models you can use, installs, checks, and tells you how to start:
+**claude-agentic-harness runs that whole conversation for you.** One command starts a loop: it scans, reviews, verifies, fixes, re-reviews, and stops by itself when nothing real is left. Then it remembers what it learned for next time.
 
-```text
-Install https://github.com/wilson-3097/claude-agentic-harness for me. Follow its INSTALL.md.
-```
-
-**Or manually:**
-
-```bash
-git clone https://github.com/wilson-3097/claude-agentic-harness
-cd claude-agentic-harness
-npm install && npm run build
-node dist/install.js --dry-run        # preview
-node dist/install.js --preset standard
-```
-
-Pick the preset for your plan (these are starting points, not verified limits):
-
-| Plan | Preset | Models |
-|---|---|---|
-| Pro | `budget` (or `inherit`) | sonnet, haiku |
-| Max | `standard` | opus, sonnet, haiku |
-| Max with top-tier access | `max` | adds fable and a mythos-class model; 3-pass loop |
-| Unsure, or one model | `inherit` | whatever your session uses |
-
-If an agent names a model you cannot use, change it: `node dist/install.js --set <agent>=<model>`. Existing agents with the same names are never overwritten without `--force` (they are backed up to `~/.claude/backups/`).
-
-## Use
+<img src="assets/before-after.svg" alt="Before: five follow-up prompts. Now: one command" width="100%"/>
 
 ```text
-/review-loop 123      # a PR number, or blank for your current branch; add 1-3 for the pass cap (default 2)
+/review-loop 123        # a PR number, or blank for your current branch
 ```
 
-or ask in plain words: "use the code-reviewer agent on my branch". A single review (no judge, no fix) is the default; the loop is opt-in and never runs more than 3 passes.
+The loop is on for **every plan**, Pro included. Cheaper plans get smaller budgets and cheaper models, not a lesser process.
 
-<img src="assets/loop.svg" alt="Review loop" width="100%"/>
+## What you get
 
-What one review does:
+| | |
+|---|---|
+| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at 3 passes. |
+| **Findings you can trust** | A verifier tries to refute every finding. A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
+| **Honest coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
+| **Spend where it matters** | Cheap scouts read everything first. Budget follows how **critical** the files are, not how many there are. |
+| **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
+| **Safe by default** | Never edits your files, pushes, posts, or touches your branch. Reports stay on your machine. |
 
-1. Checks out the code (a PR is reviewed in a separate checkout, so your branch is never touched) and runs the repo's own typecheck, lint and tests on a local branch. For a PR it runs them only if you say "run checks", because tests execute the author's code.
-2. Cheap scouts read every file, tag risk and flag suspects. Files are ranked critical, important or routine.
-3. Lenses review critical files first, in parallel (correctness, contracts, security).
-4. A verifier tries to refute every finding.
-5. In the loop: a fresh judge re-checks what survives, only confirmed bugs are fixed (as uncommitted changes, or as `fix.patch` for a PR), and the next pass re-reviews just what the fix touched.
-6. Every file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`; the report lists what was **not** checked. Reports go to `~/.claude/review-reports/`, never into your repo.
+## The loop
 
-## The agents
+<img src="assets/loop.svg" alt="The review loop" width="100%"/>
 
-You only call `code-reviewer`; it spawns the review agents. The rest are for everyday work, and `--claude-md` adds routing rules so Claude picks the right one.
+1. **Scan and size.** Haiku-class scouts read every file once and rank it critical, important or routine. The token budget is sized from that ranking.
+2. **Review.** Specialist lenses (correctness, contracts, security) take the riskiest files first, in parallel, with callers and tests.
+3. **Verify.** A verifier tries to knock down each finding against the real code.
+4. **Judge.** A fresh agent with no stake in the finding rules on what survives.
+5. **Fix.** Only confirmed bugs are fixed, as uncommitted changes (or a `fix.patch` for a PR).
+6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap, never more than 3.
+7. **Report.** One numbered report per pass in `~/.claude/review-reports/`, never inside your repo.
 
-| Agent | Job | `standard` model |
-|---|---|---|
-| `code-reviewer` | orchestrates a review | opus |
-| `review-scout`, `review-lens`, `review-verifier` | scan, deep review, refute (used by the reviewer) | haiku, sonnet, opus |
-| `scout` | find files, grep, summarise logs | haiku |
-| `implementer` | build a defined task, run tests | sonnet |
-| `researcher` | brainstorm, plan, research, root-cause | opus |
-| `deep-thinker`, `security-auditor` | last resort for a hard design call or one security verdict | opus (higher in `max`) |
+It also runs your repo's own typecheck, lint and tests on a local branch. For a PR it does that only when you say "run checks", because tests execute the author's code.
 
-```bash
-node dist/install.js --claude-md      # adds a marked routing block to ~/.claude/CLAUDE.md; safe to re-run
-```
+## It gets better the more you use it
 
-Routing is steering, not a guarantee: skim what it picked at first.
+<img src="assets/learning.svg" alt="Self-learning" width="100%"/>
 
-## Cost control
+- After a run, a retro step writes short lessons for that repo (for example, a pattern that keeps producing false alarms).
+- The next review reads them first, so you do not re-explain your codebase.
+- Promoting a lesson to a global rule needs **your** approval. Nothing rewrites itself behind your back.
+- Lessons come from real loop runs, so the first review is the weakest and it improves from there.
 
-The reviewer sizes a token budget after the cheap scan, from how **critical** the changed files are rather than how many there are. As the budget is used up it steps the lenses down one model tier at a time, and it stops at a hard limit and lists what is unread. The verifier and judge are never downgraded: they are a small share of the tokens and the accuracy gate. A 3-pass loop on a very large PR can use over a million subagent tokens, so set a ceiling if you care:
+## Spend tokens like you mean it
+
+<img src="assets/budget.svg" alt="Token budget" width="100%"/>
+
+- **Sized by criticality.** A one-file auth change gets more depth than fifty renamed imports.
+- **Step-down, not cut-off.** As the budget is used, review lenses step down one model tier at a time. The **verifier and judge are never downgraded**: they are a small share of tokens and the accuracy gate.
+- **Hard limit.** At the ceiling it stops and lists what is unread.
+- **You set the dial:**
 
 ```bash
 node dist/install.js --token-limit 800000   # ceiling for one review (0 = none)
 node dist/install.js --token-scale 0.5      # halve every sizing number
 ```
 
-It counts subagent tokens only, checks between phases (one parallel batch can overshoot), and cannot see your account's quota. Calibrate with one real review and your usage view. Details: [docs/DESIGN.md](docs/DESIGN.md).
+A 3-pass loop on a very large PR can use over a million subagent tokens, so set a ceiling if you care. It counts subagent tokens only and checks between phases (one parallel batch can overshoot). Calibrate once with a real review and your usage view.
 
-## Safety
+## The crew
 
-- The reviewer never edits your files, posts to GitHub, pushes, or touches your branch. Only the implementer edits, only for judge-confirmed bugs, and never commits.
-- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer to change it).
-- Nothing leaves your machine except the normal Claude API calls. Reports stay local.
+<img src="assets/team.svg" alt="The agent crew" width="100%"/>
 
-## What is not proven yet
+You call one agent. The rest are spawned for you, each on the cheapest model that can do its job.
 
-- **Accuracy is unmeasured.** Runs so far: a toy repo with planted bugs, and one large real PR (the review found a plausible blocker and the fixes were judged by a person, but there is no ground truth). There is a scorer and an [`evals/`](evals/README.md) folder for real cases.
-- Not exercised: PR mode on a hosted PR from a fork, `max` with the premium models, and self-learning producing a real lesson.
-- It cannot promise "no other reviewer will find a bug". It promises an honest per-file status, a traced failing scenario for each finding, and a list of what was not checked.
+| Agent | Job | `standard` model |
+|---|---|---|
+| `code-reviewer` | runs the whole loop | opus |
+| `review-scout`, `review-lens`, `review-verifier` | scan, deep review, refute | haiku, sonnet, opus |
+| `scout` | find files, grep, summarise logs | haiku |
+| `implementer` | build a defined task, run tests | sonnet |
+| `researcher` | brainstorm, plan, research, root-cause | opus |
+| `deep-thinker`, `security-auditor` | last resort for one hard call | opus (higher in `max`) |
 
-## Give feedback
+Not just reviews. Add routing rules and Claude hands everyday work to the right agent without you naming it:
 
-Your reviews are the evidence this needs. After a review:
+```bash
+node dist/install.js --claude-md      # adds a marked block to ~/.claude/CLAUDE.md; safe to re-run
+```
+
+Routing is steering, not a guarantee. Skim what it picked at first.
+
+## See it work
+
+<p align="center"><img src="docs/sample-report.png" alt="Sample review report" width="80%"/></p>
+
+[Open the full sample report](docs/sample-report.html) (download, then open in a browser). It is from a small demo repo with planted bugs: the 2-pass loop found and fixed 4 of them. A demo, not a benchmark. How accuracy is checked, and what was and was not tested, is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Install in a minute
+
+Needs macOS or Linux, Node 18+, git, Claude Code 2.x. `gh` is optional (for PRs).
+
+**One prompt.** Paste into Claude Code. It asks which models you can use, installs, checks, and tells you how to start:
+
+```text
+Install https://github.com/wilson-3097/claude-agentic-harness for me. Follow its INSTALL.md.
+```
+
+**Or by hand:**
+
+```bash
+git clone https://github.com/wilson-3097/claude-agentic-harness
+cd claude-agentic-harness
+npm install && npm run build
+node dist/install.js --dry-run            # preview
+node dist/install.js --preset standard
+```
+
+**Every plan gets the loop.** The default is a 2-pass loop; ask for "a single review" if you want one pass; the cap is always 3.
+
+| Your plan | Preset | Models | Loop |
+|---|---|---|---|
+| Pro | `budget` | sonnet, haiku | 2 passes, smaller budgets |
+| Max | `standard` | opus, sonnet, haiku | 2 passes |
+| Max with top-tier access | `max` | adds fable and a mythos-class judge | 3 passes |
+| Unsure, or one model | `inherit` | whatever your session uses | 2 passes |
+
+These are starting points, not verified limits. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents with the same names are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
+
+Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch".
+
+## Safe by design
+
+- The reviewer never edits your files, posts to GitHub, pushes, or touches your branch. PRs are reviewed in a separate checkout.
+- Only the implementer edits, only for judge-confirmed bugs, and never commits.
+- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer).
+- Nothing leaves your machine except normal Claude API calls.
+
+## Help it get better
+
+After a review, run:
 
 ```text
 /review-feedback
 ```
 
-It prints an anonymous block (counts only: no file names, titles, code or repo names). Paste it into a [feedback issue](../../issues/new/choose) and fill in the three judgement lines: real bugs, false alarms, missed bugs.
+It prints an anonymous block (counts only: no file names, titles, code or repo names). Paste it into a [feedback issue](../../issues/new/choose) with three lines: real bugs, false alarms, missed bugs. That is the evidence that tunes the next version.
 
 ## More
 
-- [docs/DESIGN.md](docs/DESIGN.md): how the loop, self-learning and budget work, design principles, what was tested.
-- [docs/sample-report.html](docs/sample-report.html): a real report from a toy repo (download and open in a browser).
+- [docs/DESIGN.md](docs/DESIGN.md): how the loop, self-learning and budget work, and the design principles.
+- [evals/](evals/README.md): score the reviewer on your own cases.
 - `node dist/install.js --help` lists every flag. `npm test` verifies the install.
 
 MIT

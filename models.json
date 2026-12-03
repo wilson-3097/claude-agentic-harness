@@ -2,7 +2,7 @@
   "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. tokenBudget: the whole review gets one token budget, sized by how CRITICAL the changed files are, not how many there are: base + perCritical x critical files + perImportant x important files + perRoutine x routine files, times complexity, capped at maxLimit, plus loopFactor per extra pass. Split into `steps`; each step used downgrades one role one tier. maxLimit 0 = no cap.",
   "presets": {
     "standard": {
-      "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. Single-pass review.",
+      "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. A 2-pass loop.",
       "models": {
         "code-reviewer": "opus",
         "review-scout": "haiku",
@@ -18,7 +18,7 @@
       "judgeAgent": "researcher",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
-      "passes": 1,
+      "passes": 2,
       "tokenBudget": {
         "base": 100000,
         "perCritical": 45000,
@@ -68,7 +68,7 @@
       }
     },
     "budget": {
-      "_about": "Cheapest: no opus anywhere except where noted. Lower recall on hard bugs.",
+      "_about": "Cheapest: no opus anywhere except where noted. Lower recall on hard bugs. A 2-pass loop with smaller budgets.",
       "models": {
         "code-reviewer": "sonnet",
         "review-scout": "haiku",
@@ -84,7 +84,7 @@
       "judgeAgent": "researcher",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
-      "passes": 1,
+      "passes": 2,
       "tokenBudget": {
         "base": 60000,
         "perCritical": 28000,
@@ -101,7 +101,7 @@
       }
     },
     "inherit": {
-      "_about": "Every agent runs on whatever model your session uses. Use this if you have a single model or are unsure what you can access.",
+      "_about": "Every agent runs on whatever model your session uses. Use this if you have a single model or are unsure what you can access. A 2-pass loop.",
       "models": {
         "code-reviewer": "inherit",
         "review-scout": "inherit",
@@ -117,7 +117,7 @@
       "judgeAgent": "researcher",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
-      "passes": 1,
+      "passes": 2,
       "tokenBudget": {
         "base": 100000,
         "perCritical": 45000,

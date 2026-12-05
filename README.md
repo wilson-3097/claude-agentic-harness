@@ -37,12 +37,14 @@ The loop is on for **every plan**, Pro included. Cheaper plans get smaller budge
 <img src="assets/loop.svg" alt="The review loop" width="100%"/>
 
 1. **Scan and size.** Haiku-class scouts read every file once and rank it critical, important or routine. The token budget is sized from that ranking.
-2. **Review.** Specialist lenses (correctness, contracts, security) take the riskiest files first, in parallel, with callers and tests.
+2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI).
 3. **Verify.** A verifier tries to knock down each finding against the real code.
 4. **Judge.** A fresh agent with no stake in the finding rules on what survives.
 5. **Fix.** Only confirmed bugs are fixed, as uncommitted changes (or a `fix.patch` for a PR).
 6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap, never more than 3.
 7. **Report.** One numbered report per pass in `~/.claude/review-reports/`, never inside your repo.
+
+Have the Superpowers review or `/code-review` installed? `/review-loop` runs it first and feeds its findings into the same verify-and-judge steps, so a second reviewer adds coverage without adding trust you did not check.
 
 It also runs your repo's own typecheck, lint and tests on a local branch. For a PR it does that only when you say "run checks", because tests execute the author's code.
 
@@ -93,7 +95,7 @@ Not just reviews. The routing block (offered during install, recommended) makes 
 node dist/install.js --claude-md      # adds a marked block to ~/.claude/CLAUDE.md; safe to re-run
 ```
 
-Routing is steering, not a guarantee. Skim what it picked at first.
+It covers whole workflows, not only single hand-offs. "Do all the security fixes" becomes: triage (opus), one implementer per independent fix in parallel (sonnet), an opus review of each sensitive fix by an agent that did not write it, then the review loop on the whole change. It also sets the effort level per agent. Routing is steering, not a guarantee. Skim what it picked at first.
 
 ## See it work
 

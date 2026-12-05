@@ -120,3 +120,11 @@ assert.equal(loadConfig({ preset: "standard", lessonsCap: "45" }).lessonsCap, 45
 assert.throws(() => loadConfig({ lessonsCap: "2" }));
 assert.match(render("code-reviewer", loadConfig({ preset: "standard" }), "/x"), /at most 60 lines each/);
 console.log("lessons cap ok");
+
+// regression-and-simplicity lens, second-opinion input, effort rule, routing workflows
+const rv = render("code-reviewer", loadConfig({ preset: "standard" }), "/x");
+assert.match(rv, /regression and simplicity/);
+assert.match(rv, /second-opinion: <path>/);
+assert.match(rv, /Set `effort` on every spawn/);
+assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "CLAUDE-routing.md"), "utf8"), /Workflows by task type/);
+console.log("quality lens and routing ok");

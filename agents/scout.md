@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Mechanical, low-judgment work such as grep and file search, listing, polling CI status, bulk renames, formatting and summarising logs. Cheapest and fastest tier. Up to 10 may run in parallel.
+description: Mechanical, low-judgment work such as grep and file search, listing, polling CI status, bulk renames, formatting and summarising logs. Cheapest and fastest tier.
 model: {{MODEL:scout}}
 tools: Read, Grep, Glob, Bash
 maxTurns: 25

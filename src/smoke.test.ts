@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { AGENTS, loadConfig, render } from "./install";
+import { AGENTS, addRouting, loadConfig, render } from "./install";
 import { clampPasses, plan, size, type BudgetFile } from "./budget";
 import { score } from "./eval";
 
@@ -47,11 +47,11 @@ assert.equal(mdText.split("claude-agentic-harness:start").length - 1, 1);
 // token governor: sizing from the PR, ladder, floors, hard stop, input validation
 const sz = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 } };
 const bf0: BudgetFile = { sizing: sz, stepEvery: 0, hardLimit: 0, order: ["lensImportant", "lens", "securityLens"],
-  floors: { judge: "sonnet", lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet", verifier: "sonnet" },
-  models: { judge: "claude-mythos-5-2", lensImportant: "sonnet", lens: "sonnet", securityLens: "opus", verifier: "opus" } };
+  floors: { lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet" },
+  models: { lensImportant: "sonnet", lens: "sonnet", securityLens: "opus" } };
 const big = size({ critical: 6, important: 14, routine: 25 }, bf0); // a 45-file PR, mostly routine
 assert.equal(big.hardLimit, 700000); // 100k + 6x45k + 14x20k + 25x2k
-assert.equal(big.stepEvery, 175000);
+assert.equal(big.stepEvery, 87500); // the second half of the budget, in 4 steps
 assert.equal(size({ critical: 3, important: 0, routine: 0 }, bf0).hardLimit, 235000);
 assert.equal(size({ critical: 0, important: 0, routine: 200 }, bf0).hardLimit, 500000); // many files, little importance
 assert.ok(size({ critical: 6, important: 14, routine: 25, complexity: "high" }, bf0).hardLimit > big.hardLimit);
@@ -62,27 +62,29 @@ assert.equal(size({ critical: 3, important: 0, routine: 0, passes: 9 }, bf0).har
 assert.equal(size({ critical: 3, important: 0, routine: 0, passes: Number.NaN }, bf0).hardLimit, 235000);
 assert.equal(clampPasses("x"), 1); assert.equal(clampPasses(7), 3); assert.equal(clampPasses(0), 1);
 const multi = size({ critical: 6, important: 14, routine: 25, passes: 2 }, bf0);
-assert.deepEqual(plan(multi.stepEvery, multi).downgrades, ["lensImportant: sonnet -> haiku"]); // breadth goes first
-assert.deepEqual(plan(multi.stepEvery * 2, multi).downgrades, ["lensImportant: sonnet -> haiku", "securityLens: opus -> sonnet"]);
-const far = plan(5_000_000, { ...multi, hardLimit: 0 }); // far past every step: breadth at its floor; judge and verifier untouched
-assert.deepEqual([far.models.judge, far.models.lensImportant, far.models.lens, far.models.securityLens, far.models.verifier], ["claude-mythos-5-2", "haiku", "sonnet", "sonnet", "opus"]);
+const half = multi.hardLimit / 2; // the first half of the budget is spent at full strength
+assert.equal(plan(half, multi).downgrades.length, 0);
+assert.deepEqual(plan(half + multi.stepEvery, multi).downgrades, ["lensImportant: sonnet -> haiku"]); // breadth goes first
+assert.deepEqual(plan(half + multi.stepEvery * 2, multi).downgrades, ["lensImportant: sonnet -> haiku", "securityLens: opus -> sonnet"]);
+const far = plan(5_000_000, { ...multi, hardLimit: 0, stepEvery: 1000 }); // far past every step: every lens at its floor
+assert.deepEqual([far.models.lensImportant, far.models.lens, far.models.securityLens], ["haiku", "sonnet", "sonnet"]);
 // a loop's ceiling grows with its passes
 const capped1 = size({ critical: 90, important: 90, routine: 90, passes: 1 }, bf0).hardLimit;
 assert.equal(capped1, 1500000);
 assert.equal(size({ critical: 90, important: 90, routine: 90, passes: 3 }, bf0).hardLimit, 3300000); // 1.5M x (1 + 0.6 x 2)
 assert.equal(plan(multi.hardLimit, multi).state, "stopped");
 assert.equal(plan(5000, { ...multi, stepEvery: 0, hardLimit: 0 }).state, "ok"); // 0 = off
-assert.equal(plan(500000, { ...multi, models: { judge: "inherit", lensImportant: "inherit", lens: "inherit", securityLens: "inherit", verifier: "inherit" } }).downgrades.length, 0); // unknown stays put
+assert.equal(plan(500000, { ...multi, models: { lensImportant: "inherit", lens: "inherit", securityLens: "inherit" } }).downgrades.length, 0); // unknown stays put
 // installer: governor files, pass cap, reports location, tool allowlists
 const rrDir = path.join(dir, "review-reports");
 assert.ok(fs.existsSync(path.join(rrDir, "budget.cjs")) && fs.existsSync(path.join(rrDir, "budget.json")));
 const runFile = path.join(dir, "run.json");
 const sized = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "6", "--important", "14", "--routine", "25", "--complexity", "normal", "--out", runFile], { encoding: "utf8" })) as { hardLimit: number };
 assert.equal(sized.hardLimit, 60000 + 6 * 28000 + 14 * 12000 + 25 * 1200); // budget preset: 426k, under its 600k ceiling
-const live = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "250000", runFile], { encoding: "utf8" })) as { state: string; models: Record<string, string> };
+const live = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "300000", runFile], { encoding: "utf8" })) as { state: string; models: Record<string, string> };
 assert.equal(live.state, "degraded");
 assert.equal(live.models.lens, "sonnet"); // critical-file lenses hold their floor
-assert.equal(live.models.verifier, "sonnet"); // the budget preset configures sonnet; the ladder never lowers it further
+assert.equal(live.models.lensImportant, "haiku"); // important-file lenses go first
 assert.throws(() => execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "x"], { stdio: "pipe" }));
 assert.throws(() => loadConfig({ preset: "standard", passes: 4 }), /at most 3/);
 assert.equal(loadConfig({ preset: "standard", passes: "3" }).passes, 3);
@@ -125,6 +127,43 @@ console.log("lessons cap ok");
 const rv = render("code-reviewer", loadConfig({ preset: "standard" }), "/x");
 assert.match(rv, /regression and simplicity/);
 assert.match(rv, /second-opinion: <path>/);
-assert.match(rv, /Set `effort` on every spawn/);
-assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "CLAUDE-routing.md"), "utf8"), /Workflows by task type/);
+assert.match(rv, /^effort: medium$/m); // effort lives in each agent's frontmatter (documented), not in a per-spawn rule
+assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "CLAUDE-routing.md"), "utf8"), /Critique or improve a system/);
 console.log("quality lens and routing ok");
+
+// hardening from the expert critique round
+assert.equal(loadConfig({ preset: "standard" }).passes, 2); // the loop is on for every plan
+assert.equal(loadConfig({ preset: "budget" }).passes, 2);
+assert.equal(loadConfig({ preset: "max" }).passes, 3);
+assert.throws(() => loadConfig({ judge: "Researcher" }), /judge must be one of/); // typo is refused
+const cplx = path.join(dir, "cplx.json");
+fs.writeFileSync(cplx, JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")).presets.standard, tokenBudget: { complexity: { high: 1.5 } } }));
+assert.equal(loadConfig({ configFile: cplx }).tokenBudget?.complexity.normal, 1); // a partial complexity keeps the defaults
+assert.throws(() => size({ critical: 1, important: 0, routine: 0 }, { ...bf0, sizing: { ...sz, loopFactor: Number.NaN } }), /non-numeric/);
+assert.equal(size({ critical: 1, important: 0, routine: 0 }, { ...bf0, sizing: { ...sz, maxLimit: 50000 } }).hardLimit, 50000); // --token-limit is a real ceiling
+assert.match(render("code-reviewer", loadConfig({ preset: "standard", tokenLimit: "800000" }), "/x"), /1280000 tokens/); // the ceiling shown covers all passes
+const jt = render("review-judge", loadConfig(), "/x");
+assert.ok(!/WebFetch|WebSearch/.test(jt), "the judge has no web tools");
+assert.match(jt, /^tools: Read, Grep, Glob, Bash, Write$/m);
+assert.match(render("code-reviewer", loadConfig({ passes: "1" }), "/x"), /Default is a single review pass \(no judge or fix\) \(each pass/);
+// a project install never overwrites the shared user-level budget; damaged CLAUDE.md markers are refused
+const budgetFile0 = path.join(home, ".claude", "review-reports", "budget.json");
+const before = fs.readFileSync(budgetFile0, "utf8");
+execFileSync("node", [path.join(__dirname, "install.js"), "--project", "--preset", "max", "--force"], { cwd: proj, env: { ...process.env, HOME: home }, encoding: "utf8" });
+assert.equal(fs.readFileSync(budgetFile0, "utf8"), before);
+const bad = path.join(dir, "BAD.md");
+fs.writeFileSync(bad, "keep\n<!-- claude-agentic-harness:start -->\nhalf a block\nuser line\n");
+assert.throws(() => addRouting(bad), /markers are damaged/);
+assert.ok(fs.readFileSync(bad, "utf8").includes("user line"));
+// scorer needs the full path and a line; retro prunes duplicates once and reads both verdict shapes
+assert.deepEqual(score([{ id: "B3", path: "src/billing.py", line: 2 }, { id: "B4", path: "src/billing.py", line: 5 }], [{ path: "src/billing.py" }, { path: "other/billing.py:2" }]).matched, []);
+assert.equal(score([{ id: "B1", path: "src/auth.py", line: 6 }], [{ path: "/repo/src/auth.py:7" }], 9000).tokensPerMatch, 9000);
+const les = path.join(dir, "lessons.md");
+const L = (n: number, hits: number) => `- [false-positive] rule ${n} | area=any | hits=${hits} | last=2026-12-01 | ref=x`;
+fs.writeFileSync(les, [L(1, 1), L(1, 1), L(2, 2), L(3, 3), L(4, 4), L(5, 5), L(6, 6)].join("\n"));
+execFileSync("node", [path.join(rrDir, "retro.cjs"), "--prune", les, "5"], { encoding: "utf8" });
+assert.equal(fs.readFileSync(les, "utf8").split("\n").filter(Boolean).length, 5); // the duplicate is dropped and the cap holds
+const vf = path.join(dir, "rep2", "pass-1"); fs.mkdirSync(vf, { recursive: true });
+fs.writeFileSync(path.join(vf, "verdicts.json"), JSON.stringify({ verdicts: [{ id: "a", source: "verified", verdict: "REFUTED", summary: "Guard exists upstream" }] }));
+assert.match(execFileSync("node", [path.join(rrDir, "retro.cjs"), path.join(dir, "rep2")], { encoding: "utf8" }), /false-positive/);
+console.log("critique-round hardening ok");

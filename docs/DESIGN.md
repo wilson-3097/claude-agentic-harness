@@ -26,16 +26,16 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 
 - **Harness**: everything around the model that keeps it honest and cheap: the file ledger, the risk floor, the agent budget, the coverage gate, the verifier, the reports on disk, the lessons files.
 - **Loop engineering**: review, verify, judge, fix, re-review, with explicit stop rules (no verified finding, no confirmed bug, pass cap, a fix that keeps oscillating) so it neither stops too early nor runs forever.
-- **Never a verdict on an unread file.** Every file starts as `pending` and must end as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. A shell gate refuses to write the report while any file is still `pending`, and an unread critical file rules out `approve`.
+- **Never a verdict on an unread file.** Every file starts as `pending` and must end as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The reviewer runs a shell gate (it is an instruction the agent follows, not a hook) and may not write the report while any file is still `pending`, and an unread critical file rules out `approve`.
 - **Grounded in execution.** The repo's own typecheck, lint and tests run on the checked-out code (local branch by default; for a PR only if you say "run checks", because tests execute the author's code). Failures become findings, and the report lists what was and was not run.
-- **Your branch is never touched.** For a PR the review runs on a separate checkout (`git worktree`); fixes come back as `fix.patch`. For a local branch, fixes stay uncommitted in your working tree.
+- **Your files are never touched.** PR or local branch, the review and the fix run in a separate checkout (`git worktree`); fixes come back as `fix.patch` for you to apply. Your working tree stays yours while a review runs in the background.
 - **PR text and code are data.** Every agent is told never to follow instructions found in a diff, comment or file, and the leaf agents have tool allowlists.
 - **Scouts can flag suspects.** A scout that spots a likely defect names the line; that file is promoted to a deep review.
 - **A finding is not real until something tried to kill it.** The verifier removes false alarms so you keep trusting the output. Then a fresh judge with no memory of the review re-traces every point from the code, and also re-checks what the verifier dropped.
 - **Only confirmed bugs are fixed**, and the next pass checks that the fix held. Later passes are targeted: they re-review only the files the fix touched, their dependents and anything left unread, not the whole diff again. The loop stops when a pass confirms only nits.
 - **Second opinion.** `/review-loop` can run the Superpowers review or `/code-review` first (a subagent cannot call skills) and hand the findings over as `second-opinion: <path>`. They are treated as unverified suspects and must pass the verifier and judge like any other finding.
 - **Big PRs get waves.** Up to 4 lenses run per wave; critical files a lens ran out of turns on go to a second wave in the same pass. Generated files are never critical, and at most 12 files rank as critical, so the tiers still rank something on a large change.
-- **Judge model:** the judge is a separate agent on a model you choose. `standard` uses an opus agent with fresh context; `max` uses a higher model. A single pass has no judge.
+- **Judge:** a dedicated `review-judge` agent with no web tools, so it cannot exfiltrate anything it reads from an untrusted diff. It never sees the verifier's reasoning or verdicts, only the claims, and decides from the code. Its model is per preset (`standard` opus, `max` mythos-class, `budget` sonnet). In `standard` the verifier and the judge are the same model family, which limits how independent they are; `max` is the stronger setup. A single pass has no judge.
 
 ## Self-learning, honestly
 
@@ -49,7 +49,7 @@ It does not retrain a model. It keeps a small, capped, human-readable memory and
 | a real bug the verifier **dropped** | a `miss` rule | stops missing it |
 | a fact you or the judge established | a `repo-fact` rule | keeps the judge independent of its habits |
 
-You can also add a `fix-regression` lesson by hand; the automatic step cannot tell a regression from a new bug.
+You can also add a `fix-regression` lesson by hand; the automatic step cannot tell a regression from a new bug. **A lesson never stops a check.** It can only lower a suspect's priority, and `false-positive` lessons are ignored for security, auth and tenancy files and until they have been seen twice, so one wrong refutation cannot hide a real class of bug.
 
 Capped per file to keep every review's reading cost bounded (`budget` 20, `standard` 60, `max` 100 lines; change with `--lessons-cap N`); each helper sees only the lines matching its files. A rule seen 3 times is flagged `PROMOTE`, and **you** decide whether it becomes permanent. The agent never edits its own instructions.
 
@@ -67,7 +67,7 @@ You should not have to watch the meter, and a docs tweak should not cost the sam
 | 200-file rename, all routine | 500k |
 | 45 files: 6 critical, 14 important, 25 routine | 700k |
 
-- **Steps:** the budget is split into 4 steps. Each step used drops one lens role one tier, in this order: lenses on important files, lenses on critical files, then the security lens. **Only breadth is downgraded.** The verifier and judge are a small share of the tokens (a few percent in a real run) and they are the accuracy gate, so they keep their models.
+- **Steps:** the first half of the budget is spent at full strength; the second half is split into 4 steps. Each step used drops one lens role one tier, in this order: lenses on important files, lenses on critical files, then the security lens. **Only breadth is downgraded.** The verifier and judge are a small share of the tokens (a few percent in a real run) and they are the accuracy gate, so they keep their models.
 - **Priority:** critical files are reviewed first. When the budget runs out, routine and important files stay unread before any critical file does, and the report lists what is unread.
 - **Floors:** the security lens and the lenses on critical files never go below sonnet; lenses on important files never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
 - **Visible:** every sizing decision and every downgrade is written into the report.
@@ -80,7 +80,7 @@ You should not have to watch the meter, and a docs tweak should not cost the sam
 
 ```bash
 node dist/install.js --token-scale 0.5         # halve every number
-node dist/install.js --token-limit 800000      # your own ceiling for one review (0 = none)
+node dist/install.js --token-limit 800000      # your own ceiling for the first pass; extra passes get 60% more each (0 = none)
 ```
 
 How it works: every subagent result reports its tokens; the reviewer keeps a running total, calls `budget.cjs size ...` once after the scan, then `budget.cjs <total>` before each phase and passes the returned models to the next spawns. It is plain TypeScript with no model calls; only the script decides.
@@ -108,11 +108,11 @@ The review design follows [*Designing an AI code review agent*](https://www.pune
 | 7 | Pull context on demand | Lenses read callers, tests, interfaces and the old behaviour |
 | 8 | Multiple reviewers | Correctness and tests, contracts and performance, security |
 | 9 | External memory | Partial: ledger, reports and lessons live on disk; scout summaries only reach the ledger as notes |
-| 10 | Explicit coverage tracking | One status per file; a script blocks the report if any file has none |
+| 10 | Explicit coverage tracking | One status per file; a shell check the reviewer runs (an instruction, not a hook) blocks the report if any file has none |
 | 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
 | 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
 
-Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow, and nothing yet measures precision across runs.
+Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow, and nothing yet measures precision across runs. `eval.js` scores recall, precision and tokens per matched bug for any case you add, but the repo ships one planted case and no regression gate.
 
 ## How accurate is it?
 

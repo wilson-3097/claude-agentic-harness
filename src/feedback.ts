@@ -9,7 +9,7 @@ interface PassSummary {
   status?: Record<string, number>; reported?: number; dropped?: number; questions?: number;
   judge?: { judged?: number; confirmedBug?: number; confirmedPreexisting?: number; refuted?: number; unsure?: number } | null;
   fixed?: number; agentsUsed?: Record<string, number>; executed?: unknown[];
-  tokens?: { limit?: number; used?: number; state?: string; downgrades?: string[]; tiers?: Record<string, number> };
+  tokens?: { limit?: number; used?: number; state?: string; downgrades?: string[]; tiers?: Record<string, number>; byRole?: Record<string, number> };
 }
 
 export const bucket = (n = 0): string => (n <= 10 ? "1-10" : n <= 30 ? "11-30" : n <= 60 ? "31-60" : "60+");
@@ -30,9 +30,10 @@ export function newestReview(root: string): string | undefined {
 
 export function metrics(folder: string): string {
   const passes = fs.readdirSync(folder).filter((d) => /^pass-\d+$/.test(d)).sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5)));
-  const sums = passes.map((d) => JSON.parse(fs.readFileSync(path.join(folder, d, "summary.json"), "utf8")) as PassSummary);
+  const sums = passes.filter((d) => fs.existsSync(path.join(folder, d, "summary.json"))).map((d) => JSON.parse(fs.readFileSync(path.join(folder, d, "summary.json"), "utf8")) as PassSummary);
   if (!sums.length) throw new Error("no pass-*/summary.json found");
   const last = sums[sums.length - 1] as PassSummary;
+  const confirmed = sums.reduce((n, s) => n + num(s.judge?.confirmedBug), 0);
   const agents: Record<string, number> = {};
   for (const s of sums) for (const [k, v] of Object.entries(s.agentsUsed ?? {})) agents[k] = (agents[k] ?? 0) + num(v);
   const lines = [
@@ -43,6 +44,8 @@ export function metrics(folder: string): string {
     `- Tiers (critical / important / routine): ${["critical", "important", "routine"].map((t) => num(last.tokens?.tiers?.[t])).join(" / ")}`,
     `- Tokens counted by the harness (subagents): ${num(last.tokens?.used)} of limit ${num(last.tokens?.limit)} (${last.tokens?.state ?? "unknown"})`,
     `- Model downgrades applied: ${(last.tokens?.downgrades ?? []).length}`,
+    `- Tokens by role: ${Object.entries(last.tokens?.byRole ?? {}).map(([k, v]) => `${k} ${num(v)}`).join(", ") || "not recorded"}`,
+    `- Tokens per judge-confirmed bug: ${confirmed ? Math.round(num(last.tokens?.used) / confirmed) : "n/a (none confirmed)"}`,
     `- Agents spawned: ${Object.entries(agents).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`,
     `- Files left needs-human at the end: ${num(last.status?.["needs-human"])}`,
     `- Repo checks run: ${(last.executed ?? []).length}`,

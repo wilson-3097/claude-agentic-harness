@@ -30,7 +30,7 @@ The loop is on for **every plan**, Pro included. Cheaper plans get smaller budge
 | **Honest coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
 | **Spend where it matters** | Cheap scouts read everything first. Budget follows how **critical** the files are, not how many there are. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
-| **Safe by default** | Never edits your files, pushes, posts, or touches your branch. Reports stay on your machine. |
+| **Safe by default** | Works in a separate checkout and hands you fixes as a patch. It never edits your files, pushes, posts, or touches your branch. Reports stay on your machine. |
 
 ## The loop
 
@@ -39,12 +39,12 @@ The loop is on for **every plan**, Pro included. Cheaper plans get smaller budge
 1. **Scan and size.** Haiku-class scouts read every file once and rank it critical, important or routine. The token budget is sized from that ranking.
 2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI).
 3. **Verify.** A verifier tries to knock down each finding against the real code.
-4. **Judge.** A fresh agent with no stake in the finding rules on what survives.
-5. **Fix.** Only confirmed bugs are fixed, as uncommitted changes (or a `fix.patch` for a PR).
+4. **Judge.** A fresh agent with no web access rules on each claim from the code alone, without seeing the verifier's reasoning.
+5. **Fix.** Only confirmed bugs are fixed, in the separate checkout. You get a `fix.patch` to apply when you are happy.
 6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap, never more than 3.
 7. **Report.** One numbered report per pass in `~/.claude/review-reports/`, never inside your repo.
 
-Have the Superpowers review or `/code-review` installed? `/review-loop` runs it first and feeds its findings into the same verify-and-judge steps, so a second reviewer adds coverage without adding trust you did not check.
+Want a second reviewer? Ask for a second opinion and, if the Superpowers review or `/code-review` is installed, `/review-loop` runs it first and feeds its findings into the same verify-and-judge steps. It is opt-in because it costs a full extra review.
 
 It also runs your repo's own typecheck, lint and tests on a local branch. For a PR it does that only when you say "run checks", because tests execute the author's code.
 
@@ -55,7 +55,7 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 - After a run, a retro step writes short lessons for that repo (for example, a pattern that keeps producing false alarms).
 - The next review reads them first, so you do not re-explain your codebase.
 - Promoting a lesson to a global rule needs **your** approval. Nothing rewrites itself behind your back.
-- Lessons come from real loop runs, so the first review is the weakest and it improves from there.
+- Lessons come from real loop runs, so the first review is the weakest and it improves from there. A lesson can only lower a suspect's priority, never stop a check, and refutation lessons are ignored for security files and until they repeat.
 - The lessons file is capped so every review stays cheap to start: 20 lines on `budget`, 60 on `standard`, 100 on `max`. Lowest-hit and oldest lessons are dropped first. Change it with `--lessons-cap N`.
 
 ## Spend tokens like you mean it
@@ -63,12 +63,12 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 <img src="assets/budget.svg" alt="Token budget" width="100%"/>
 
 - **Sized by criticality.** A one-file auth change gets more depth than fifty renamed imports.
-- **Step-down, not cut-off.** As the budget is used, review lenses step down one model tier at a time. The **verifier and judge are never downgraded**: they are a small share of tokens and the accuracy gate.
+- **Step-down, not cut-off.** The first half of the budget is spent at full strength. After that, review lenses step down one model tier at a time. The **verifier and judge are never downgraded**: they are a small share of tokens and the accuracy gate.
 - **Hard limit.** At the ceiling it stops and lists what is unread.
 - **You set the dial:**
 
 ```bash
-node dist/install.js --token-limit 800000   # ceiling for one review (0 = none)
+node dist/install.js --token-limit 800000   # ceiling for the first pass; a loop gets 60% more per extra pass (0 = none)
 node dist/install.js --token-scale 0.5      # halve every sizing number
 ```
 
@@ -138,9 +138,9 @@ Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on
 
 ## Safe by design
 
-- The reviewer never edits your files, posts to GitHub, pushes, or touches your branch. PRs are reviewed in a separate checkout.
+- The reviewer never edits your files, posts to GitHub, pushes, or touches your branch. Every review, PR or local, runs in a separate checkout and fixes come back as a patch.
 - Only the implementer edits, only for judge-confirmed bugs, and never commits.
-- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer).
+- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools, so a poisoned diff cannot send anything out through it. The helpers do have `Bash` to read git history and run checks, so the guarantees are instructions plus allowlists, not a sandbox: for untrusted code, review in a container or a disposable machine.
 - Nothing leaves your machine except normal Claude API calls.
 
 ## Help it get better

@@ -1,8 +1,9 @@
 ---
 name: researcher
-description: Default tier for work that needs judgment — writing plans and specs, researching, exploring unfamiliar code, reviewing code, judging other agents' output, hard design and architecture trade-offs, root-causing bugs, and security or authorization hunting, verification and review. Up to 10 may run in parallel per task type and phase; security audit phases may spawn 10 to 15 in total.
+description: Default tier for work that needs judgment — writing plans and specs, researching, exploring unfamiliar code, reviewing code, judging other agents' output, hard design and architecture trade-offs, root-causing bugs, and security or authorization hunting, verification and review.
 model: {{MODEL:researcher}}
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
+effort: high
 maxTurns: 60
 ---
 

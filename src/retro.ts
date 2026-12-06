@@ -1,6 +1,6 @@
 // Retro helper for the code-reviewer agent. No model calls.
 //   node retro.cjs <report-folder>            print candidate lessons from pass-*/verdicts.json
-//   node retro.cjs --prune <lessons.md> [cap]  enforce the line cap in place (default: lessonsCap in budget.json next to this script, else 30) (evicts lowest hits, then oldest)
+//   node retro.cjs --prune <lessons.md> [cap]  enforce the line cap in place (default 30; evicts lowest hits, then oldest) (evicts lowest hits, then oldest)
 // (fix-regression lessons are written by hand: the judge's verdicts alone cannot tell a regression from a new bug)
 // A lesson line: - [type] rule | area=<x> | hits=N | last=YYYY-MM-DD | ref=<folder>
 import fs from "node:fs";
@@ -24,12 +24,13 @@ function readJson<T>(file: string, fallback: T): T {
     return fallback; // a pass without a judge has no verdicts.json
   }
 }
+const asList = (v: unknown): Verdict[] => (Array.isArray(v) ? v : Array.isArray((v as { verdicts?: unknown })?.verdicts) ? (v as { verdicts: Verdict[] }).verdicts : []);
 
 export function candidates(folder: string): string[] {
   const out: string[] = [];
   const passes = fs.readdirSync(folder).filter((d) => /^pass-\d+$/.test(d)).sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5)));
   for (const d of passes) {
-    const verdicts = readJson<Verdict[]>(path.join(folder, d, "verdicts.json"), []);
+    const verdicts = asList(readJson<unknown>(path.join(folder, d, "verdicts.json"), []));
     for (const v of verdicts) {
       const ref = `${d}/${v.id}`;
       if (v.verdict === "REFUTED" && (v.source === "verified" || v.source === "question")) {
@@ -45,34 +46,26 @@ export function candidates(folder: string): string[] {
 export function prune(file: string, cap: number): void {
   const lines = fs.readFileSync(file, "utf8").split("\n");
   const isLesson = (l: string) => /^- \[(false-positive|miss|fix-regression|repo-fact)\]/.test(l);
-  const lessons = lines.filter(isLesson);
-  if (lessons.length <= cap) {
-    console.log(`ok: ${lessons.length} lessons (cap ${cap})`);
-    return;
-  }
+  const first = new Set<string>(); // identical lines count once
+  const idx: number[] = [];
+  const drop = new Set<number>();
+  lines.forEach((l, i) => { if (!isLesson(l)) return; if (first.has(l)) drop.add(i); else { first.add(l); idx.push(i); } });
   const key = (l: string): [number, string] => [parseInt(l.match(/hits=(\d+)/)?.[1] ?? "1"), l.match(/last=(\d{4}-\d{2}-\d{2})/)?.[1] ?? "0000"];
-  const sorted = [...lessons].sort((a, b) => {
-    const [ha, la] = key(a);
-    const [hb, lb] = key(b);
+  const sorted = [...idx].sort((a, b) => {
+    const [ha, la] = key(lines[a] as string);
+    const [hb, lb] = key(lines[b] as string);
     return ha - hb || la.localeCompare(lb);
   });
-  const evict = new Set(sorted.slice(0, lessons.length - cap));
-  fs.writeFileSync(file, lines.filter((l) => !evict.has(l)).join("\n"));
-  console.log(`pruned ${evict.size} lessons:`);
-  evict.forEach((l) => console.log("  " + l));
-}
-
-function configuredCap(): number {
-  try {
-    return Number(JSON.parse(fs.readFileSync(path.join(__dirname, "budget.json"), "utf8")).lessonsCap) || 30;
-  } catch {
-    return 30;
-  }
+  sorted.slice(0, Math.max(0, idx.length - cap)).forEach((i) => drop.add(i));
+  if (!drop.size) return console.log(`ok: ${idx.length} lessons (cap ${cap})`);
+  fs.writeFileSync(file, lines.filter((_, i) => !drop.has(i)).join("\n"));
+  console.log(`pruned ${drop.size} line(s):`);
+  drop.forEach((i) => console.log("  " + lines[i]));
 }
 
 if (require.main === module) {
   const [a, b, c] = process.argv.slice(2);
-  if (a === "--prune" && b) prune(b, parseInt(c ?? "") || configuredCap());
+  if (a === "--prune" && b) prune(b, parseInt(c ?? "") || 30);
   else if (a) {
     const found = candidates(a);
     console.log(found.length ? found.join("\n") : "no candidate lessons");

@@ -12,10 +12,11 @@
         "implementer": "sonnet",
         "scout": "haiku",
         "deep-thinker": "opus",
-        "security-auditor": "opus"
+        "security-auditor": "opus",
+        "review-judge": "opus"
       },
       "securityLensModel": "opus",
-      "judgeAgent": "researcher",
+      "judgeAgent": "review-judge",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
@@ -46,11 +47,12 @@
         "implementer": "sonnet",
         "scout": "haiku",
         "deep-thinker": "fable",
-        "security-auditor": "claude-mythos-5-2"
+        "security-auditor": "claude-mythos-5-2",
+        "review-judge": "claude-mythos-5-2"
       },
       "securityLensModel": "opus",
-      "judgeAgent": "security-auditor",
-      "judgeFallback": "deep-thinker",
+      "judgeAgent": "review-judge",
+      "judgeFallback": "review-verifier",
       "securityEscalationAgent": "security-auditor",
       "passes": 3,
       "lessonsCap": 100,
@@ -80,10 +82,11 @@
         "implementer": "sonnet",
         "scout": "haiku",
         "deep-thinker": "sonnet",
-        "security-auditor": "sonnet"
+        "security-auditor": "sonnet",
+        "review-judge": "sonnet"
       },
       "securityLensModel": "sonnet",
-      "judgeAgent": "researcher",
+      "judgeAgent": "review-judge",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
@@ -114,10 +117,11 @@
         "implementer": "inherit",
         "scout": "inherit",
         "deep-thinker": "inherit",
-        "security-auditor": "inherit"
+        "security-auditor": "inherit",
+        "review-judge": "inherit"
       },
       "securityLensModel": "inherit",
-      "judgeAgent": "researcher",
+      "judgeAgent": "review-judge",
       "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,

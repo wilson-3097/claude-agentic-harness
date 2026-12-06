@@ -3,6 +3,7 @@ name: review-scout
 description: Light first pass for the code-reviewer agent. Reads the diff of every file it is given once and tags risk. Not for direct use.
 model: {{MODEL:review-scout}}
 tools: Read, Grep, Glob, Bash
+omitClaudeMd: true
 maxTurns: 30
 ---
 

@@ -4,13 +4,13 @@
 //       sizes this review's budget from the PR (after the cheap scouts have read it) and writes the per-run budget file
 //   node budget.cjs <tokens-used-so-far> [run.json]
 //       prints one JSON line: the state, how many downgrade steps apply, and the model to use per role
-// The whole review has one budget. It is split into `steps` equal steps; each step used takes one more downgrade
-// (one role drops one tier). Only breadth roles are in `order`: the verifier and judge are a small share of tokens and the
-// accuracy gate, so they are never downgraded. At the hard limit it says "stopped".
+// The whole review has one budget. The first half is spent at full strength; the second half is split into `steps` steps,
+// and each step used takes one more downgrade (one lens role drops one tier). Only the lenses can be downgraded: the verifier
+// and judge are a small share of tokens and the accuracy gate, so they never are. At the hard limit it says "stopped".
 import fs from "node:fs";
 import path from "node:path";
 
-export type Role = "judge" | "lensImportant" | "lens" | "securityLens" | "verifier";
+export type Role = "lensImportant" | "lens" | "securityLens";
 export interface Sizing {
   base: number; // tokens every review needs
   perCritical: number; // per critical file: auth, money, schema, tenancy, secrets, public contracts, concurrency (deep review + dependents + security lens)
@@ -23,7 +23,6 @@ export interface Sizing {
 }
 export interface BudgetFile {
   sizing?: Sizing;
-  lessonsCap?: number;
   stepEvery: number; // 0 = never downgrade
   hardLimit: number; // 0 = no hard stop
   order: Role[]; // least damaging first
@@ -60,24 +59,24 @@ export function size(input: SizeInput, cfg: BudgetFile): BudgetFile & { sizedFro
   const s = cfg.sizing;
   if (!s) throw new Error("budget.json has no sizing section");
   const cx = s.complexity[input.complexity ?? "normal"];
+  const nums = [s.base, s.perCritical, s.perImportant, s.perRoutine, s.maxLimit, s.steps, s.loopFactor, cx];
+  if (nums.some((n) => !Number.isFinite(n)) || s.steps < 1) throw new Error("budget.json sizing has a missing or non-numeric value");
   const passes = clampPasses(input.passes);
   const raw = (s.base + s.perCritical * input.critical + s.perImportant * input.important + s.perRoutine * input.routine) * cx * (1 + s.loopFactor * (passes - 1));
   const loopCeiling = s.maxLimit * (1 + s.loopFactor * (passes - 1)); // a loop is allowed a proportionally higher ceiling
   const capped = s.maxLimit > 0 ? Math.min(raw, loopCeiling) : raw;
-  const hardLimit = Math.round(Math.max(s.base, capped) / 1000) * 1000;
-  return { ...cfg, hardLimit, stepEvery: Math.max(1000, Math.round(hardLimit / s.steps / 1000) * 1000), sizedFrom: { ...input, passes, estimate: Math.round(raw) } };
+  const hardLimit = Math.round((s.maxLimit > 0 ? Math.min(Math.max(s.base, capped), loopCeiling) : Math.max(s.base, capped)) / 1000) * 1000;
+  return { ...cfg, hardLimit, stepEvery: Math.max(500, Math.round(hardLimit / 2 / s.steps / 500) * 500), sizedFrom: { ...input, passes, estimate: Math.round(raw) } };
 }
 
 export function plan(used: number, cfg: BudgetFile): Plan {
   const models = { ...cfg.models };
   const downgrades: string[] = [];
-  const level = cfg.stepEvery > 0 ? Math.floor(used / cfg.stepEvery) : 0;
+  const level = cfg.stepEvery > 0 ? Math.floor(Math.max(0, used - cfg.hardLimit / 2) / cfg.stepEvery) : 0; // first half of the budget is free
   let steps = 0;
-  const judgeRuns = (cfg as { sizedFrom?: { passes?: number } }).sizedFrom?.passes !== 1; // a single pass has no judge to downgrade
-  const order = cfg.order.filter((r) => r !== "judge" || judgeRuns);
   for (let round = 0; steps < level && round < 6; round++) {
     let moved = false;
-    for (const role of order) {
+    for (const role of cfg.order) {
       if (steps >= level) break;
       const next = below(models[role]);
       const floor = rankOf(cfg.floors[role]) ?? 1;

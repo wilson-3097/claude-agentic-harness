@@ -7,7 +7,7 @@ import path from "node:path";
 import type { BudgetFile, Sizing } from "./budget";
 
 const root = path.join(__dirname, ".."); // dist/ -> repo root
-export const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"] as const;
+export const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "review-judge", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"] as const;
 export type AgentName = (typeof AGENTS)[number];
 
 export interface Config {
@@ -44,10 +44,12 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   }
   if (passes) cfg.passes = Number(passes);
   if (judge) cfg.judgeAgent = judge;
+  if (!AGENTS.includes(cfg.judgeAgent as AgentName)) throw new Error(`judge must be one of: ${AGENTS.join(", ")}`);
   if (lessonsCap !== undefined) cfg.lessonsCap = Number(lessonsCap);
   cfg.lessonsCap ??= 30;
   if (!Number.isInteger(cfg.lessonsCap) || cfg.lessonsCap < 5 || cfg.lessonsCap > 500) throw new Error("--lessons-cap must be a whole number from 5 to 500");
   const tb: Sizing = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 }, ...cfg.tokenBudget };
+  tb.complexity = { low: 0.8, normal: 1, high: 1.3, ...cfg.tokenBudget?.complexity };
   const k = tokenScale === undefined ? 1 : Number(tokenScale);
   if (tokenLimit !== undefined) tb.maxLimit = Number(tokenLimit);
   if (!Number.isFinite(k) || k <= 0 || !Number.isFinite(tb.maxLimit) || tb.maxLimit < 0) throw new Error("--token-scale must be > 0 and --token-limit >= 0");
@@ -65,14 +67,14 @@ export function render(name: AgentName, cfg: Config, reportsDir: string): string
     : "If it cannot run, leave the items open and say so in the report; do not retry.";
   const vars: Record<string, string> = {
     PASSES: String(cfg.passes),
-    PASSES_WORDS: cfg.passes === 1 ? "one review pass (review and verify; no judge or fix)" : `a loop of up to ${cfg.passes} passes (review, judge, fix, re-review)`,
+    PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes`,
     SECURITY_LENS_MODEL: cfg.securityLensModel,
     SECURITY_ESCALATION_AGENT: cfg.securityEscalationAgent,
     JUDGE_AGENT: cfg.judgeAgent,
     JUDGE_FALLBACK_SENTENCE: fallback,
     REPORTS_DIR: `${reportsDir}/review-reports`,
     LESSONS_CAP: String(cfg.lessonsCap ?? 30),
-    TOKEN_CEILING: String(cfg.tokenBudget?.maxLimit ?? 0),
+    TOKEN_CEILING: String(Math.round((cfg.tokenBudget?.maxLimit ?? 0) * (1 + (cfg.tokenBudget?.loopFactor ?? 0) * (cfg.passes - 1)))),
   };
   const out = src
     .replace(/\{\{MODEL:([\w-]+)\}\}/g, (_m, a: AgentName) => cfg.models[a])
@@ -90,6 +92,7 @@ export function addRouting(file: string): string {
   const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const i = old.indexOf(START);
   const j = old.indexOf(END);
+  if ((i >= 0) !== (j >= 0) || (i >= 0 && j < i)) throw new Error(`${file}: the claude-agentic-harness markers are damaged (one is missing or out of order). Fix or remove them by hand, then re-run.`);
   const next = i >= 0 && j > i ? old.slice(0, i) + block + old.slice(j + END.length) : old + (old && !old.endsWith("\n") ? "\n" : "") + (old ? "\n" : "") + block + "\n";
   if (next === old) return `${file}: routing block already current`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -101,17 +104,22 @@ function main(): void {
   const a = process.argv.slice(2);
   const opt: LoadOptions & { sets: string[] } = { sets: [] };
   let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false, claudeMd = false;
+  const val = (flag: string, i: number): string => {
+    const v = a[i + 1];
+    if (v === undefined || v.startsWith("--")) throw new Error(`${flag} needs a value`);
+    return v;
+  };
   for (let i = 0; i < a.length; i++) {
     const k = a[i] as string;
-    if (k === "--preset") opt.preset = a[++i];
-    else if (k === "--config") opt.configFile = a[++i];
-    else if (k === "--set") opt.sets.push(a[++i] as string);
-    else if (k === "--passes") opt.passes = a[++i];
-    else if (k === "--lessons-cap") opt.lessonsCap = a[++i];
-    else if (k === "--judge") opt.judge = a[++i];
-    else if (k === "--token-scale") opt.tokenScale = a[++i];
-    else if (k === "--token-limit") opt.tokenLimit = a[++i];
-    else if (k === "--target") target = path.resolve(a[++i] as string);
+    if (k === "--preset") opt.preset = val(k, i++);
+    else if (k === "--config") opt.configFile = val(k, i++);
+    else if (k === "--set") opt.sets.push(val(k, i++));
+    else if (k === "--passes") opt.passes = val(k, i++);
+    else if (k === "--lessons-cap") opt.lessonsCap = val(k, i++);
+    else if (k === "--judge") opt.judge = val(k, i++);
+    else if (k === "--token-scale") opt.tokenScale = val(k, i++);
+    else if (k === "--token-limit") opt.tokenLimit = val(k, i++);
+    else if (k === "--target") target = path.resolve(val(k, i++));
     else if (k === "--project") project = true;
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
@@ -149,25 +157,31 @@ function main(): void {
   fs.mkdirSync(cmdDir, { recursive: true });
   for (const f of fs.readdirSync(path.join(root, "commands"))) {
     const dst = path.join(cmdDir, f);
-    const text = fs.readFileSync(path.join(root, "commands", f), "utf8").replace(/\{\{REPORTS_DIR\}\}/g, `${display}/review-reports`);
-    if (!fs.existsSync(dst) || force) fs.writeFileSync(dst, text);
+    const text = fs.readFileSync(path.join(root, "commands", f), "utf8").replace(/\{\{REPORTS_DIR\}\}/g, `${display}/review-reports`).replace(/\{\{PASSES\}\}/g, String(cfg.passes));
+    if (fs.existsSync(dst) && fs.readFileSync(dst, "utf8") === text) continue;
+    if (fs.existsSync(dst) && !force) { console.log(`kept your existing command ${f} (use --force to replace it; it is backed up first)`); continue; }
+    if (fs.existsSync(dst)) {
+      const b = path.join(target, "backups", `commands-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+      fs.mkdirSync(b, { recursive: true });
+      fs.copyFileSync(dst, path.join(b, f));
+    }
+    fs.writeFileSync(dst, text);
   }
   if (claudeMd) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
   const rr = path.join(reportsBase, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
-  fs.copyFileSync(path.join(__dirname, "retro.js"), path.join(rr, "retro.cjs"));
-  fs.copyFileSync(path.join(__dirname, "budget.js"), path.join(rr, "budget.cjs"));
-  fs.copyFileSync(path.join(__dirname, "feedback.js"), path.join(rr, "feedback.cjs"));
+  for (const s of ["retro", "budget", "feedback"]) fs.copyFileSync(path.join(__dirname, `${s}.js`), path.join(rr, `${s}.cjs`)); // scripts are version-neutral, safe to refresh
   const budgetFile: BudgetFile = {
     sizing: cfg.tokenBudget,
-    lessonsCap: cfg.lessonsCap,
     stepEvery: 0, // replaced per review by `budget.cjs size`
     hardLimit: cfg.tokenBudget?.maxLimit ?? 0,
-    order: ["lensImportant", "lens", "securityLens"], // breadth only; judge and verifier keep their models
-    floors: { judge: "sonnet", lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet", verifier: "sonnet" },
-    models: { judge: cfg.models[cfg.judgeAgent as AgentName] ?? cfg.models.researcher, lensImportant: cfg.models["review-lens"], lens: cfg.models["review-lens"], securityLens: cfg.securityLensModel, verifier: cfg.models["review-verifier"] },
+    order: ["lensImportant", "lens", "securityLens"], // lenses only; the verifier and judge keep their models
+    floors: { lensImportant: "haiku", lens: "sonnet", securityLens: "sonnet" },
+    models: { lensImportant: cfg.models["review-lens"], lens: cfg.models["review-lens"], securityLens: cfg.securityLensModel },
   };
-  fs.writeFileSync(path.join(rr, "budget.json"), JSON.stringify(budgetFile, null, 2) + "\n");
+  const budgetPath = path.join(rr, "budget.json");
+  if (project && fs.existsSync(budgetPath)) console.log(`note: a project install shares ${budgetPath}; its token settings were left as they are.`);
+  else fs.writeFileSync(budgetPath, JSON.stringify(budgetFile, null, 2) + "\n");
   console.log(`installed ${changes.length} agent file(s), the /review-loop command and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
 }
 

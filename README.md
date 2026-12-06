@@ -30,7 +30,7 @@ The loop is on for **every plan**, Pro included. Cheaper plans get smaller budge
 | **Honest coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
 | **Spend where it matters** | Cheap scouts read everything first. Budget follows how **critical** the files are, not how many there are. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
-| **Safe by default** | Works in a separate checkout and hands you fixes as a patch. It never edits your files, pushes, posts, or touches your branch. Reports stay on your machine. |
+| **Safe by default** | Review never edits your files, pushes, posts, or touches your branch. PR fixes come back as a patch; local fixes land as uncommitted changes you can discard. Reports stay on your machine. |
 
 ## The loop
 
@@ -40,7 +40,7 @@ The loop is on for **every plan**, Pro included. Cheaper plans get smaller budge
 2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI).
 3. **Verify.** A verifier tries to knock down each finding against the real code.
 4. **Judge.** A fresh agent with no web access rules on each claim from the code alone, without seeing the verifier's reasoning.
-5. **Fix.** Only confirmed bugs are fixed, in the separate checkout. You get a `fix.patch` to apply when you are happy.
+5. **Fix.** Only confirmed bugs are fixed. For a PR you get a `fix.patch` to apply. On your local branch the fix is left as uncommitted changes, and skipped if you edited those files meanwhile.
 6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap, never more than 3.
 7. **Report.** One numbered report per pass in `~/.claude/review-reports/`, never inside your repo.
 
@@ -105,7 +105,7 @@ It covers whole workflows, not only single hand-offs. "Do all the security fixes
 
 ## Install in a minute
 
-Needs macOS or Linux, Node 18+, git, Claude Code 2.x. `gh` is optional (for PRs).
+Needs macOS or Linux, Node 18+, git, Claude Code 2.1.271 or newer. `gh` is optional (for PRs).
 
 **One prompt.** Paste into Claude Code. It asks which models you can use, installs, checks, and tells you how to start:
 
@@ -138,9 +138,9 @@ Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on
 
 ## Safe by design
 
-- The reviewer never edits your files, posts to GitHub, pushes, or touches your branch. Every review, PR or local, runs in a separate checkout and fixes come back as a patch.
+- The review itself never edits your files, posts to GitHub, pushes, or touches your branch. A PR is reviewed in a separate checkout and fixes come back as `fix.patch`. On a local branch, confirmed fixes are written to your working tree as uncommitted changes (never committed), and only if the files are unchanged since the review began. Do not edit those files while a loop runs.
 - Only the implementer edits, only for judge-confirmed bugs, and never commits.
-- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools, so a poisoned diff cannot send anything out through it. The helpers do have `Bash` to read git history and run checks, so the guarantees are instructions plus allowlists, not a sandbox: for untrusted code, review in a container or a disposable machine.
+- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools. Every helper does have `Bash` (to read git history and run checks), so a poisoned diff could in principle make one reach the network: the guarantees are instructions plus allowlists, not a sandbox. For untrusted code, review in a container or a disposable machine.
 - Nothing leaves your machine except normal Claude API calls.
 
 ## Help it get better

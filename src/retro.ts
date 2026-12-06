@@ -1,6 +1,6 @@
 // Retro helper for the code-reviewer agent. No model calls.
 //   node retro.cjs <report-folder>            print candidate lessons from pass-*/verdicts.json
-//   node retro.cjs --prune <lessons.md> [cap]  enforce the line cap in place (default 30; evicts lowest hits, then oldest) (evicts lowest hits, then oldest)
+//   node retro.cjs --prune <lessons.md> [cap]  enforce the line cap in place (default 30; evicts lowest hits, then oldest)
 // (fix-regression lessons are written by hand: the judge's verdicts alone cannot tell a regression from a new bug)
 // A lesson line: - [type] rule | area=<x> | hits=N | last=YYYY-MM-DD | ref=<folder>
 import fs from "node:fs";

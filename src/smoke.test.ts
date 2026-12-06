@@ -135,7 +135,7 @@ console.log("quality lens and routing ok");
 assert.equal(loadConfig({ preset: "standard" }).passes, 2); // the loop is on for every plan
 assert.equal(loadConfig({ preset: "budget" }).passes, 2);
 assert.equal(loadConfig({ preset: "max" }).passes, 3);
-assert.throws(() => loadConfig({ judge: "Researcher" }), /judge must be one of/); // typo is refused
+assert.throws(() => execFileSync("node", [path.join(__dirname, "install.js"), "--target", dir, "--passes"], { stdio: "pipe" }), /Command failed/); // a bare flag is refused
 const cplx = path.join(dir, "cplx.json");
 fs.writeFileSync(cplx, JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")).presets.standard, tokenBudget: { complexity: { high: 1.5 } } }));
 assert.equal(loadConfig({ configFile: cplx }).tokenBudget?.complexity.normal, 1); // a partial complexity keeps the defaults

@@ -13,8 +13,6 @@ export type AgentName = (typeof AGENTS)[number];
 export interface Config {
   models: Record<AgentName, string>;
   securityLensModel: string;
-  judgeAgent: string;
-  judgeFallback: string;
   securityEscalationAgent: string;
   passes: number;
   lessonsCap?: number;
@@ -27,12 +25,11 @@ export interface LoadOptions {
   sets?: string[];
   passes?: string | number;
   lessonsCap?: string;
-  judge?: string;
   tokenLimit?: string;
   tokenScale?: string;
 }
 
-export function loadConfig({ preset = "standard", configFile, sets = [], passes, lessonsCap, judge, tokenLimit, tokenScale }: LoadOptions = {}): Config {
+export function loadConfig({ preset = "standard", configFile, sets = [], passes, lessonsCap, tokenLimit, tokenScale }: LoadOptions = {}): Config {
   const all = (JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: Record<string, Config> }).presets;
   let cfg: Config | undefined = configFile ? (JSON.parse(fs.readFileSync(configFile, "utf8")) as Config) : all[preset];
   if (!cfg) throw new Error(`unknown preset "${preset}" (have: ${Object.keys(all).join(", ")})`);
@@ -43,8 +40,6 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
     cfg.models[a] = m;
   }
   if (passes) cfg.passes = Number(passes);
-  if (judge) cfg.judgeAgent = judge;
-  if (!AGENTS.includes(cfg.judgeAgent as AgentName)) throw new Error(`judge must be one of: ${AGENTS.join(", ")}`);
   if (lessonsCap !== undefined) cfg.lessonsCap = Number(lessonsCap);
   cfg.lessonsCap ??= 30;
   if (!Number.isInteger(cfg.lessonsCap) || cfg.lessonsCap < 5 || cfg.lessonsCap > 500) throw new Error("--lessons-cap must be a whole number from 5 to 500");
@@ -62,16 +57,11 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
 
 export function render(name: AgentName, cfg: Config, reportsDir: string): string {
   const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
-  const fallback = cfg.judgeFallback && cfg.judgeFallback !== cfg.judgeAgent
-    ? `If it cannot run (usage limit, model unavailable), use \`${cfg.judgeFallback}\` and say so in the report; if that also fails, leave the items open and say so.`
-    : "If it cannot run, leave the items open and say so in the report; do not retry.";
   const vars: Record<string, string> = {
     PASSES: String(cfg.passes),
     PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes`,
     SECURITY_LENS_MODEL: cfg.securityLensModel,
     SECURITY_ESCALATION_AGENT: cfg.securityEscalationAgent,
-    JUDGE_AGENT: cfg.judgeAgent,
-    JUDGE_FALLBACK_SENTENCE: fallback,
     REPORTS_DIR: `${reportsDir}/review-reports`,
     LESSONS_CAP: String(cfg.lessonsCap ?? 30),
     TOKEN_CEILING: String(Math.round((cfg.tokenBudget?.maxLimit ?? 0) * (1 + (cfg.tokenBudget?.loopFactor ?? 0) * (cfg.passes - 1)))),
@@ -116,7 +106,6 @@ function main(): void {
     else if (k === "--set") opt.sets.push(val(k, i++));
     else if (k === "--passes") opt.passes = val(k, i++);
     else if (k === "--lessons-cap") opt.lessonsCap = val(k, i++);
-    else if (k === "--judge") opt.judge = val(k, i++);
     else if (k === "--token-scale") opt.tokenScale = val(k, i++);
     else if (k === "--token-limit") opt.tokenLimit = val(k, i++);
     else if (k === "--target") target = path.resolve(val(k, i++));
@@ -124,7 +113,7 @@ function main(): void {
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
     else if (k === "--claude-md") claudeMd = true;
-    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--lessons-cap N] [--judge agent] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--lessons-cap N] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);
@@ -138,7 +127,7 @@ function main(): void {
     return !fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text;
   });
   const clashes = changes.filter(([n]) => fs.existsSync(path.join(agentsDir, `${n}.md`)));
-  console.log(`preset=${opt.configFile ?? opt.preset ?? "standard"} passes=${cfg.passes} judge=${cfg.judgeAgent} target=${agentsDir}`);
+  console.log(`preset=${opt.configFile ?? opt.preset ?? "standard"} passes=${cfg.passes} target=${agentsDir}`);
   for (const n of AGENTS) console.log(`  ${n.padEnd(17)} ${cfg.models[n]}`);
   if (clashes.length && !force && !dry) {
     console.log(`\nThese agents already exist and differ: ${clashes.map(([n]) => n).join(", ")}.\nRe-run with --force to back them up and replace them (or --dry-run to preview).`);

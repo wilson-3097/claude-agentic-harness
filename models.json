@@ -1,5 +1,5 @@
 {
-  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. tokenBudget: the whole review gets one token budget, sized by how CRITICAL the changed files are, not how many there are: base + perCritical x critical files + perImportant x important files + perRoutine x routine files, times complexity, capped at maxLimit, plus loopFactor per extra pass. Split into `steps`; each step used downgrades one role one tier. maxLimit 0 = no cap.",
+  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. tokenBudget: the whole review gets one token budget, sized by how CRITICAL the changed files are, not how many there are: base + perCritical x critical files + perImportant x important files + perRoutine x routine files, times complexity, capped at maxLimit, plus loopFactor per extra pass. The first half is spent at full strength; the second half is split into `steps`, and each step used downgrades one lens role one tier. maxLimit 0 = no cap.",
   "presets": {
     "standard": {
       "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. A 2-pass loop.",
@@ -16,8 +16,6 @@
         "review-judge": "opus"
       },
       "securityLensModel": "opus",
-      "judgeAgent": "review-judge",
-      "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
       "lessonsCap": 60,
@@ -51,8 +49,6 @@
         "review-judge": "claude-mythos-5-2"
       },
       "securityLensModel": "opus",
-      "judgeAgent": "review-judge",
-      "judgeFallback": "review-verifier",
       "securityEscalationAgent": "security-auditor",
       "passes": 3,
       "lessonsCap": 100,
@@ -86,8 +82,6 @@
         "review-judge": "sonnet"
       },
       "securityLensModel": "sonnet",
-      "judgeAgent": "review-judge",
-      "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
       "lessonsCap": 20,
@@ -121,8 +115,6 @@
         "review-judge": "inherit"
       },
       "securityLensModel": "inherit",
-      "judgeAgent": "review-judge",
-      "judgeFallback": "",
       "securityEscalationAgent": "researcher",
       "passes": 2,
       "lessonsCap": 60,

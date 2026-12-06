@@ -12,7 +12,7 @@ This file is written for Claude Code. If a user gave you this repo's link and as
 4. **Build:** `cd <folder> && npm install && npm run build`.
 5. **Preview first:** `node dist/install.js --preset <choice> --dry-run`. Show the user the agent-to-model list.
 6. **Install:** `node dist/install.js --preset <choice>`. If it stops because agents with the same names already exist, show which ones and ask. Only add `--force` if they say yes; it backs the old files up to `~/.claude/backups/`.
-7. **Add the routing block (recommended):** tell them it makes Claude pick the right agent and model for every task automatically, so they never have to name an agent. It is on by default: the installer adds it unless they say no (`--no-claude-md` skips it). It only edits a marked block in `~/.claude/CLAUDE.md` and is safe to re-run.
+7. **Add the routing block (recommended):** tell them it makes Claude pick the right agent and model for every task automatically, so they never have to name an agent. It is on by default: the installer adds it unless they say no (`--no-claude-md` skips it), the file already has its own "Agent routing" section, or the file is not valid UTF-8 (in both of those cases it is skipped and the installer prints why). It only edits a marked block in `~/.claude/CLAUDE.md` and is safe to re-run.
 8. **Verify:** run `npm test` in the folder and list the installed files in `~/.claude/agents/`. Report any failure plainly.
 9. **Finish with four lines:** what was installed and with which models, that they should restart Claude Code or open `/agents`, how to start (`/review-loop`, or "review my branch"), and how to change a model later (`--set <agent>=<model>`).
 

@@ -61,7 +61,7 @@ export function render(name: AgentName, cfg: Config, reportsDir: string): string
   const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
   const vars: Record<string, string> = {
     PASSES: String(cfg.passes),
-    PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes (each pass: review, verify, judge, fix, re-review)`,
+    PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes (each pass runs review, verify, judge, fix, re-review)`,
     SECURITY_LENS_MODEL: cfg.securityLensModel,
     SECURITY_ESCALATION_AGENT: cfg.securityEscalationAgent,
     REPORTS_DIR: `${reportsDir}/review-reports`,
@@ -82,10 +82,11 @@ const END = "<!-- claude-agentic-harness:end -->";
 export function addRouting(file: string): string {
   const block = `${START}\n${fs.readFileSync(path.join(root, "snippets", "CLAUDE-routing.md"), "utf8").trim()}\n${END}`;
   const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (old && !Buffer.from(old).equals(fs.readFileSync(file))) return `${file}: not valid UTF-8, routing block not added`;
   const i = old.indexOf(START);
   const j = old.indexOf(END);
   if ((i >= 0) !== (j >= 0) || (i >= 0 && j < i) || (i >= 0 && (old.indexOf(START, i + 1) >= 0 || old.indexOf(END, j + 1) >= 0))) throw new Error(`${file}: the claude-agentic-harness markers are damaged (one is missing, duplicated or out of order). Fix or remove them by hand, then re-run.`);
-  if (i < 0 && /^## Agent routing/m.test(old)) return `${file}: has its own "## Agent routing" section, left as is`;
+  if (i < 0 && /^[ \t]*#+[ \t]*Agent routing/im.test(old.replace(/^[ \t]*(```|~~~)[^`\n]*\n[\s\S]*?^[ \t]*\1/gm, ""))) return `${file}: has its own "Agent routing" section, left as is (remove or rename that section and re-run to get the managed block)`;
   const next = i >= 0 && j > i ? old.slice(0, i) + block + old.slice(j + END.length) : old + (old && !old.endsWith("\n") ? "\n" : "") + (old ? "\n" : "") + block + "\n";
   if (next === old) return `${file}: routing block already current`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -99,7 +100,7 @@ function main(): void {
   let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false, claudeMd: boolean | undefined;
   const val = (flag: string, i: number): string => {
     const v = a[i + 1];
-    if (v === undefined || v.startsWith("--")) throw new Error(`${flag} needs a value`);
+    if (!v || v.startsWith("--")) throw new Error(`${flag} needs a value`);
     return v;
   };
   for (let i = 0; i < a.length; i++) {
@@ -123,6 +124,8 @@ function main(): void {
   const cfg = loadConfig(opt);
   // Reports never go inside a repository: a project install still keeps them under the user-level config.
   const reportsBase = project ? path.join(os.homedir(), ".claude") : target;
+  const sharedBudget = path.join(reportsBase, "review-reports", "budget.json");
+  if (project && fs.existsSync(sharedBudget)) { try { const s = (JSON.parse(fs.readFileSync(sharedBudget, "utf8")) as BudgetFile).sizing; if (s && Number.isFinite(s.maxLimit) && s.maxLimit >= 0 && Number.isFinite(s.loopFactor)) cfg.tokenBudget = s; } catch { /* unreadable: render with this install's own sizing */ } } // the kept shared file is what enforces the limit
   const display = reportsBase === path.join(os.homedir(), ".claude") ? "~/.claude" : reportsBase;
   const agentsDir = path.join(target, "agents");
   const rendered = AGENTS.map((n): [AgentName, string] => [n, render(n, cfg, display)]);
@@ -165,6 +168,7 @@ function main(): void {
   for (const s of ["retro", "budget", "feedback", "eval"]) fs.copyFileSync(path.join(__dirname, `${s}.js`), path.join(rr, `${s}.cjs`)); // scripts are version-neutral, safe to refresh
   const budgetFile: BudgetFile = {
     sizing: cfg.tokenBudget,
+    lessonsCap: cfg.lessonsCap,
     stepEvery: 0, // replaced per review by `budget.cjs size`
     hardLimit: cfg.tokenBudget?.maxLimit ?? 0,
     order: ["lensImportant", "lens", "securityLens"], // lenses only; the verifier and judge keep their models

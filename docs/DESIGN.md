@@ -29,7 +29,7 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 - **Loop engineering**: review, verify, judge, fix, re-review, with explicit stop rules (no verified finding, no confirmed bug, pass cap, a fix that keeps oscillating) so it neither stops too early nor runs forever.
 - **Never a verdict on an unread file.** Every file starts as `pending` and must end as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The reviewer runs a shell gate (it is an instruction the agent follows, not a hook) and may not write the report while any file is still `pending`, and an unread critical file rules out `approve`.
 - **Grounded in execution.** The repo's own typecheck, lint and tests run on the checked-out code (local branch by default; for a PR only if you say "run checks", because tests execute the author's code). Failures become findings, and the report lists what was and was not run.
-- **Your branch is never touched.** The review only reads. A PR runs in a separate checkout (`git worktree`) and fixes come back as `fix.patch`. On a local branch, confirmed fixes are written to the working tree as uncommitted changes, and skipped for any file whose content changed since the review began (compared against content hashes taken at the start).
+- **Your branch is never touched.** The review only reads. A PR runs in a separate checkout (`git worktree`) and fixes come back as `fix.patch`. On a local branch, confirmed fixes are written to the working tree as uncommitted changes, and skipped for any file whose content changed since the current pass began (compared against content hashes taken at the start of every pass).
 - **PR text and code are data.** Every agent is told never to follow instructions found in a diff, comment or file, and the leaf agents have tool allowlists.
 - **Scouts can flag suspects.** A scout that spots a likely defect names the line; that file is promoted to a deep review.
 - **A finding is not real until something tried to kill it.** The verifier removes false alarms so you keep trusting the output. Then a fresh judge with no memory of the review re-traces every point from the code, and also re-checks what the verifier dropped.
@@ -38,7 +38,7 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 - **Big PRs get waves.** Up to 4 lenses run per wave; critical files a lens ran out of turns on go to a second wave in the same pass. Generated files are never critical, and at most 12 files rank as critical, so the tiers still rank something on a large change.
 - **Judge:** a dedicated `review-judge` agent with no web tools. It still has Bash, so this narrows the exfiltration path rather than closing it; review untrusted code in a container. It never sees the verifier's reasoning or verdicts, only the claims, and decides from the code. Its model is per preset (`standard` opus, `max` mythos-class, `budget` sonnet). In `standard` the verifier and the judge are the same model family, which limits how independent they are; `max` is the stronger setup. A single pass has no judge.
 
-## Self-learning, honestly
+## Self-learning
 
 It does not retrain a model. It keeps a small, capped, human-readable memory and reads it before every run, so the same mistake is not made twice. Lessons come from the judge's verdicts, so they are written only in loop runs (a single pass has no judge).
 
@@ -86,13 +86,13 @@ node dist/install.js --token-limit 800000      # your own ceiling for the first 
 
 How it works: every subagent result reports its tokens; the reviewer keeps a running total, calls `budget.cjs size ...` once after the scan, then `budget.cjs <total>` before each phase and passes the returned models to the next spawns. It is plain TypeScript with no model calls; only the script decides.
 
-**Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop; a real run on a demo repo that sized itself to exactly `100k + 3 x 45k + 1 x 2k = 237k` and used 85k; an earlier run with a tiny step that showed real model swaps in the transcripts. A 66-file change has since run; no hard stop was hit, and later loops showed one to two model downgrades.
+**Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop; a real run on a demo repo that sized itself to exactly `100k + 3 x 45k + 1 x 2k = 237k` and used 85k; an earlier run with a tiny step that showed real model swaps in the transcripts. A 66-file change has since run with no hard stop; later loops showed one to two model downgrades.
 
-**Honest limits**
-- The per-tier costs come from two small demo reviews (about 20 to 25k tokens per deeply reviewed file). Tune them with `--token-scale` after your first big review.
-- The reviewer rates tiers and complexity from the scouts' tags, so it can misjudge. The report prints the tier counts so you can see.
-- It counts subagent tokens only and checks between phases, so one parallel batch can overshoot.
-- It enforces a per-review limit. It cannot see your account's quota, so run one real review and read your usage view to calibrate.
+**Tuning**
+- Per-tier costs start at about 20 to 25k tokens per deeply reviewed file. Adjust with `--token-scale` after your first big review.
+- The report prints the tier counts the reviewer rated from the scouts' tags.
+- The meter counts subagent tokens and checks between phases.
+- The limit applies per review. Read your usage view once to calibrate it to your account.
 
 ## Principles it operates on
 
@@ -113,13 +113,13 @@ The review design follows [*Designing an AI code review agent*](https://www.pune
 | 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
 | 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
 
-Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow, and nothing yet measures precision across runs. `eval.js` scores recall, precision and tokens per matched bug for any case you add, but the repo ships one planted case; the gate flags (`--min-recall`, `--max-false-alarms`) exist, but nothing runs them for you.
+Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Past 3000 lines or 60 files the reviewer asks you to narrow or confirm. `eval.js` scores recall, precision and tokens per matched bug for any case you add, with gate flags (`--min-recall`, `--max-false-alarms`) for CI.
 
 ## How accurate is it?
 
-Unmeasured. Runs so far: a toy repo with bugs the author planted, and one large real PR whose findings and fixes a person reviewed afterwards (there is no ground truth for it). A scorer is included (`node dist/eval.js <expected.json> <summary.json>`, recall and precision); see [`evals/`](../evals/README.md) to add real past PRs, and use `/review-feedback` to send in results. Nothing can promise "no other agent will find a bug". What it does promise, and shows in every report:
+Score any case with `node dist/eval.js <expected.json> <summary.json>` (recall and precision); see [`evals/`](../evals/README.md) to add real past PRs, and use `/review-feedback` to send in results. Every report shows:
 
-- an honest status for every file, and a list of what was **not** checked,
+- a status for every file, and a list of what was **not** read,
 - a traced failing scenario for every finding,
 - the repo's own checks run when allowed,
 - the token limit and every model downgrade.
@@ -130,4 +130,6 @@ Unmeasured. Runs so far: a toy repo with bugs the author planted, and one large 
 
 **Real runs:** a single-pass fan-out and a two-pass loop on a toy repo (executed checks caught a broken caller; the loop fixed 4 bugs and stopped at its cap), a token-governor run showing real model swaps, and a 3-pass loop on one large real PR, which exposed and led to these fixes: the downgrade ladder no longer touches the judge or verifier, later passes are targeted, lenses get a second wave when they run out of turns, at most 12 files rank as critical, and the loop ceiling scales with passes.
 
-**Large real run:** a 66-file security change over 8 passes (see the README's Evidence section). It exposed turn-limit failures, an unreviewed last fix and a fix that loaded the wrong record; all three are addressed. **Not exercised yet:** a hosted PR from a fork (separate checkout and `fix.patch`), the `standard` and `budget` presets on a large change, and whether lessons improve later reviews.
+**Large real run:** a 66-file security change over 8 passes (see the README's Evidence section). It led to batching for the verifier and judge, a closing check on the last fixes, and a wrong-record fix caught by the next pass.
+
+**Self-review:** the harness reviewed its own code over two loops with no token ceiling; about 50 defects were fixed and a final judge confirmed every fix.

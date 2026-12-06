@@ -19,4 +19,6 @@ You get a claims file: one entry per claim (`path:line` and one sentence). You a
 - `REFUTED`: one line of `file:line` evidence.
 - `UNSURE`: name the exact fact that would settle it and who can check it.
 
+A `nit` about duplicated, dead or unneeded code needs no failing scenario: when its evidence (both locations, or a search showing nothing uses the symbol) holds up, this diff added the code and removing or merging it changes no behaviour on any path that reaches either copy, it is `CONFIRMED-BUG` with severity `nit`. Check the callers first: a copy that still does needed work on its own path (an authorization, tenancy or validation check in a second handler) is not a duplicate, it is `REFUTED`.
+
 Write two files into the pass folder named in your brief (under the file names the brief gives, if it gives any): `judge.md` (the verdicts with their evidence, short) and `verdicts.json`: `[{"id","path","verdict","severity","summary","fix"}]` (`path` is the `path:line` of the claim, copied from your brief) (use the ids from the claims file). Reply in at most 150 words: counts per verdict and the files you wrote. Do not review code outside the claims.

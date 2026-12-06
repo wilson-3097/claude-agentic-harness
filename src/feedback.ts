@@ -44,7 +44,7 @@ export function metrics(folder: string): string {
     `- Tiers (critical / important / routine): ${["critical", "important", "routine"].map((t) => num(last.tokens?.tiers?.[t])).join(" / ")}`,
     `- Tokens counted by the harness (subagents): ${num(last.tokens?.used)} of limit ${num(last.tokens?.limit)} (${last.tokens?.state ?? "unknown"})`,
     `- Model downgrades applied: ${(last.tokens?.downgrades ?? []).length}`,
-    `- Tokens by role: ${Object.entries(last.tokens?.byRole ?? {}).map(([k, v]) => `${k} ${num(v)}`).join(", ") || "not recorded"}`,
+    `- Tokens by role: ${Object.entries(last.tokens?.byRole ?? {}).filter(([k]) => ["scouts", "lenses", "verifier", "judge", "implementer"].includes(k)).map(([k, v]) => `${k} ${num(v)}`).join(", ") || "not recorded"}`,
     `- Tokens per judge-confirmed bug: ${confirmed ? Math.round(num(last.tokens?.used) / confirmed) : "n/a (none confirmed)"}`,
     `- Agents spawned: ${Object.entries(agents).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`,
     `- Files left needs-human at the end: ${num(last.status?.["needs-human"])}`,

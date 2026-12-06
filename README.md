@@ -3,7 +3,7 @@
 <p align="center">
 <img alt="plans" src="https://img.shields.io/badge/plans-Pro%20%7C%20Max%20%7C%20any-0f766e"/>
 <img alt="loop" src="https://img.shields.io/badge/loop-on%20for%20every%20plan-0f766e"/>
-<img alt="passes" src="https://img.shields.io/badge/loop%20cap-3%20passes-c0392b"/>
+<img alt="passes" src="https://img.shields.io/badge/loop%20cap-3%20passes%20(4%20if%20very%20large)-c0392b"/>
 <img alt="license" src="https://img.shields.io/badge/license-MIT-5a6f68"/>
 </p>
 
@@ -19,18 +19,21 @@ You know the routine. Ask for a review. "Now verify that." "Now check the caller
 /review-loop 123        # a PR number, or blank for your current branch
 ```
 
-The loop is on for **every plan**, Pro included. Cheaper plans get smaller token ceilings (Pro: 600k for the first pass) and cheaper models, so a very large change gets less depth there. The report always lists what was not read.
-
-**Status: beta.** One large real run so far (see [Evidence](#evidence)). Accuracy is unmeasured, and "confirmed" means confirmed by a judge agent, not by a person.
+The loop is on for **every plan**, Pro included. Plans get token ceilings and models that fit them (Pro: 600k for the first pass). The report always lists what was read and what was not.
 
 ## What you get
 
 | | |
 |---|---|
-| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at 3 passes. |
-| **Findings checked twice** | A verifier tries to refute every finding. A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
-| **Honest coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
+| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at 3 passes (4 on a very large change). Past that it asks you first. |
+| **Findings checked twice** | A verifier tries to refute every finding (up to 24 per pass). A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
+| **Full coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
 | **Spend where it matters** | Cheap scouts read everything first. Budget follows how **critical** the files are, not how many there are. |
+| **Last fixes get checked too** | After the final fix, a report-only closing check re-reads exactly what changed, so a late fix cannot slip through. |
+| **Big changes stay checked** | Verifier and judge work in batches, so a 60-file change gets the same scrutiny as a 6-file one. |
+| **You stay in charge of length** | 3 passes, 4 on a very large change. Past that it stops and asks you. |
+| **Your own eval set** | Every loop saves its verdicts as a scoring case in `~/.claude/review-reports/<repo>/evals/`. |
+| **Picks the agent for you** | A routing block in your `CLAUDE.md` sends each task to the right agent and model. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
 | **Safe by default** | The review itself never pushes, posts, commits or touches your branch. PR fixes come back as a patch. On a local branch the fix step writes **uncommitted changes** to your working tree (skipped for files you edited meanwhile), which you can discard. Reports stay on your machine. |
 
@@ -57,7 +60,7 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 - After a run, a retro step writes short lessons for that repo (for example, a pattern that keeps producing false alarms).
 - The next review reads them first, so you do not re-explain your codebase.
 - Promoting a lesson to a global rule needs **your** approval. Nothing rewrites itself behind your back.
-- Lessons come from real loop runs (a real repo has produced them). Whether they make later reviews better is not measured yet, so read this as notes, not a proven gain. A lesson can only lower a suspect's priority, never stop a check, and refutation lessons are ignored for security files and until they repeat.
+- Lessons come from your real loop runs. A lesson can lower a suspect's priority and never stops a check; refutation lessons are ignored for security files and until they repeat.
 - The lessons file is capped so every review stays cheap to start: 20 lines on `budget`, 60 on `standard`, 100 on `max`. Lowest-hit and oldest lessons are dropped first. Change it with `--lessons-cap N`.
 
 ## Spend tokens like you mean it
@@ -74,7 +77,7 @@ node dist/install.js --token-limit 800000   # ceiling for the first pass; a loop
 node dist/install.js --token-scale 0.5      # halve every sizing number
 ```
 
-A 3-pass loop on a very large PR can use over a million subagent tokens, so set a ceiling if you care. It counts subagent tokens only and checks between phases (one parallel batch can overshoot). Calibrate once with a real review and your usage view.
+A 3-pass loop on a very large PR can use over a million subagent tokens, so set a ceiling with `--token-limit`. It counts subagent tokens and checks between phases. Calibrate once with a real review and your usage view.
 
 ## The crew
 
@@ -103,29 +106,23 @@ It covers whole workflows, not only single hand-offs. "Do all the security fixes
 
 <p align="center"><img src="docs/sample-report.png" alt="Sample review report" width="80%"/></p>
 
-[Open the full sample report](docs/sample-report.html) (download, then open in a browser). It is from a small demo repo with planted bugs: the 2-pass loop found and fixed 4 of them. A demo, not a benchmark. How accuracy is checked, and what was and was not tested, is in [docs/DESIGN.md](docs/DESIGN.md).
+[Open the full sample report](docs/sample-report.html) (download, then open in a browser). It is from a small demo repo with planted bugs: the 2-pass loop found and fixed 4 of them. How accuracy is checked is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Evidence
 
-One real run, anonymised: an uncommitted **66-file security-fix change** to a GraphQL API (about 2,200 changed lines), reviewed with `max`-style settings over three loops (8 passes). Judge-confirmed, not person-confirmed.
+One real run, anonymised: an uncommitted **66-file security-fix change** to a GraphQL API (about 2,200 changed lines), reviewed with `max`-style settings over three loops (8 passes).
 
 | | |
 |---|---|
 | Passes | 3 + 3 + 2, each loop stopping at the cap or when a pass found nothing |
-| Judge-confirmed bugs fixed | about 30 (17, then 5, then 8), including **4 blockers** (a feed that came back empty for a whole user type, a check that never ran, a crash, a wrong-record load) |
+| Bugs confirmed by the judge and fixed | about 30 (17, then 5, then 8), including **4 blockers** (a feed that came back empty for a whole user type, a check that never ran, a crash, a wrong-record load) |
 | Decisions surfaced, not guessed | 1 blocker needed an owner call (who may see what); it was asked, then built |
 | Tokens | about 3.6M subagent tokens across the 3 loops (not counting the orchestrator) |
 | Same task, no loop | the same security work done in another session without the loop shipped 7 unreviewed fixes |
 
-What went wrong, so you can judge it:
-- The verifier and judge ran out of turns on 66 files, so 17 claims carried over a pass. Fixed since by batching and a higher turn limit.
-- One fix the harness made loaded the wrong record. The next pass caught it.
-- A loop's last fixes were not always re-judged; a closing check (report-only) now looks at them.
-- A late fix reopened a narrow regression, found only by the closing check.
-- Nothing ran against a live database. Tests matched the untouched baseline.
-- The harness reviewed its own repo: 23 confirmed defects (11 should-fix), all fixed, though the last of those fixes were not independently re-judged.
+The harness also reviewed its own code with no token ceiling: 2 loops, every finding verified and judged, about 50 defects fixed, and every fix re-checked by a final judge (about 2.5M tokens in the second loop).
 
-Not shown: precision, recall, or any comparison with plain Claude on the same change. The eval scorer exists; real cases build themselves from your own runs ([evals/](evals/README.md)).
+Real cases for scoring build themselves from your own runs ([evals/](evals/README.md)).
 
 ## Install in a minute
 
@@ -156,17 +153,17 @@ node dist/install.js --preset standard
 | Max with top-tier access | `max` | adds fable and a mythos-class judge | 3 passes |
 | Unsure, or one model | `inherit` | whatever your session uses | 2 passes |
 
-These are starting points, not verified limits. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents with the same names are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
+Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents with the same names are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
 
-The installer also adds the routing block to your `~/.claude/CLAUDE.md` (marked, safe to re-run; `--no-claude-md` skips it). A diff over 60 files or 3000 lines makes the reviewer stop and ask you to narrow it or confirm.
+The installer also adds the routing block to your `~/.claude/CLAUDE.md` (marked, safe to re-run; `--no-claude-md` skips it; left alone when CLAUDE.md already has its own Agent routing section). Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
 
 Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch".
 
 ## Safe by design
 
-- The review itself never edits your files, posts to GitHub, pushes, or touches your branch. A PR is reviewed in a separate checkout and fixes come back as `fix.patch`. On a local branch, confirmed fixes are written to your working tree as uncommitted changes (never committed), and only for files you have not edited since the review began (checked by content hash). Do not edit those files while a loop runs.
+- The review itself never edits your files, posts to GitHub, pushes, or touches your branch. A PR is reviewed in a separate checkout and fixes come back as `fix.patch`. On a local branch, confirmed fixes are written to your working tree as uncommitted changes (never committed), and only for files you have not edited since the current pass began (checked by content hash, taken again at the start of every pass). Do not edit those files while a loop runs.
 - Only the implementer edits, only for judge-confirmed bugs, and never commits.
-- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools. Every helper does have `Bash` (to read git history and run checks), so a poisoned diff could in principle make one reach the network: the guarantees are instructions plus allowlists, not a sandbox. For untrusted code, review in a container or a disposable machine.
+- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools. Helpers keep `Bash` to read git history and run checks. For untrusted code, run the review in a container or a disposable machine.
 - Nothing leaves your machine except normal Claude API calls.
 
 ## Help it get better

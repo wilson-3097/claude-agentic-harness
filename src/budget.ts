@@ -23,6 +23,7 @@ export interface Sizing {
 }
 export interface BudgetFile {
   sizing?: Sizing;
+  lessonsCap?: number; // for `retro.cjs --prune` calls that give no cap (agents rendered before the cap was passed on the command line)
   stepEvery: number; // 0 = never downgrade
   hardLimit: number; // 0 = no hard stop
   order: Role[]; // least damaging first
@@ -46,10 +47,10 @@ const below = (m: string): string | null => {
   return r && r > 1 ? NAME[Math.min(r - 1, 3)] ?? null : null;
 };
 
-/** The loop runs at most 3 passes; anything unusable counts as 1. */
+/** The loop runs 3 passes, 4 for a very large change; more only with the user's confirmation. Anything unusable counts as 1. */
 export const clampPasses = (p: unknown): number => {
   const n = Math.round(Number(p));
-  return Number.isFinite(n) ? Math.min(3, Math.max(1, n)) : 1;
+  return Number.isFinite(n) ? Math.min(4, Math.max(1, n)) : 1;
 };
 
 export interface SizeInput { critical: number; important: number; routine: number; complexity?: "low" | "normal" | "high"; passes?: number }
@@ -64,8 +65,7 @@ export function size(input: SizeInput, cfg: BudgetFile): BudgetFile & { sizedFro
   const passes = clampPasses(input.passes);
   const raw = (s.base + s.perCritical * input.critical + s.perImportant * input.important + s.perRoutine * input.routine) * cx * (1 + s.loopFactor * (passes - 1));
   const loopCeiling = s.maxLimit * (1 + s.loopFactor * (passes - 1)); // a loop is allowed a proportionally higher ceiling
-  const capped = s.maxLimit > 0 ? Math.min(raw, loopCeiling) : raw;
-  const hardLimit = Math.round((s.maxLimit > 0 ? Math.min(Math.max(s.base, capped), loopCeiling) : Math.max(s.base, capped)) / 1000) * 1000;
+  const hardLimit = Math.round((s.maxLimit > 0 ? Math.min(Math.max(s.base, raw), loopCeiling) : Math.max(s.base, raw)) / 1000) * 1000;
   return { ...cfg, hardLimit, stepEvery: Math.max(500, Math.round(hardLimit / 2 / s.steps / 500) * 500), sizedFrom: { ...input, passes, estimate: Math.round(raw) } };
 }
 
@@ -101,7 +101,7 @@ export function plan(used: number, cfg: BudgetFile): Plan {
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const flag = (n: string): string | undefined => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
+  const flag = (n: string): string | undefined => { const i = args.indexOf(`--${n}`); if (i < 0) return undefined; const v = args[i + 1]; if (!v || v.startsWith("--")) throw new Error(`--${n} needs a value`); return v; };
   try {
     if (args[0] === "size") {
       const cfg = JSON.parse(fs.readFileSync(flag("config") ?? path.join(__dirname, "budget.json"), "utf8")) as BudgetFile;

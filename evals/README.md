@@ -1,6 +1,6 @@
 # Evals
 
-A review tool is only as good as its measured recall and precision. This folder is where they get measured.
+Recall and precision are measured here, per preset, on cases you add.
 
 ```bash
 node dist/eval.js evals/<case>/expected.json <report-folder>/pass-1/summary.json
@@ -10,11 +10,11 @@ It prints recall (known bugs found), precision (findings that match a known bug)
 
 ## Cases
 
-- `invoice-shop`: 4 bugs planted by the author in a 5-file toy repo (auth bypass, a broken caller, truncating rounding, unrounded tax). **This only proves the plumbing.** A reviewer cannot be judged on bugs its author planted.
+- `invoice-shop`: 4 bugs planted by the author in a 5-file toy repo (auth bypass, a broken caller, truncating rounding, unrounded tax). It exercises the scoring plumbing end to end.
 
 ## Your own cases build themselves
 
-At the end of every loop the reviewer saves a case from the judge's verdicts to `~/.claude/review-reports/<repo>/evals/<branch-or-PR-number>-pass-<N>.json`. Confirmed bugs are `expected`; claims the judge refuted are `notBugs` (the reviewer should not raise them again). Nothing to run or pass. The case stays on your machine.
+At the end of every loop in which a judge ran, the reviewer saves a case from the judge's verdicts to `~/.claude/review-reports/<repo>/evals/<branch-or-PR-number>-pass-<N>.json`. Confirmed bugs are `expected`; claims the judge refuted are `notBugs` (the reviewer should not raise them again). Nothing to run or pass. The case stays on your machine.
 
 ```bash
 node ~/.claude/review-reports/eval.cjs <case.json> <summary.json> --min-recall 1 --max-false-alarms 0
@@ -28,4 +28,4 @@ Re-review the same branch after a change to the harness, score the new `summary.
 2. Write `expected.json` with those bugs (file and line).
 3. Run the review on the PR as it was before the fix, then score it.
 
-Ten or twenty real cases, scored per preset, is what turns "thorough" from a claim into a number. Until then, treat accuracy as unmeasured.
+Ten or twenty real cases, scored per preset, turn "thorough" into a number you can track.

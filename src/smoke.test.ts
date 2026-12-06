@@ -57,10 +57,10 @@ assert.equal(size({ critical: 0, important: 0, routine: 200 }, bf0).hardLimit, 5
 assert.ok(size({ critical: 6, important: 14, routine: 25, complexity: "high" }, bf0).hardLimit > big.hardLimit);
 assert.ok(size({ critical: 6, important: 14, routine: 25, passes: 3 }, bf0).hardLimit > big.hardLimit); // loop adds budget
 assert.equal(size({ critical: 0, important: 0, routine: 0 }, bf0).hardLimit, 100000); // never below base
-// the loop runs at most 3 passes; unusable input counts as 1, never NaN
-assert.equal(size({ critical: 3, important: 0, routine: 0, passes: 9 }, bf0).hardLimit, size({ critical: 3, important: 0, routine: 0, passes: 3 }, bf0).hardLimit);
+// the budget counts up to 4 passes; unusable input counts as 1, never NaN
+assert.equal(size({ critical: 3, important: 0, routine: 0, passes: 9 }, bf0).hardLimit, size({ critical: 3, important: 0, routine: 0, passes: 4 }, bf0).hardLimit);
 assert.equal(size({ critical: 3, important: 0, routine: 0, passes: Number.NaN }, bf0).hardLimit, 235000);
-assert.equal(clampPasses("x"), 1); assert.equal(clampPasses(7), 3); assert.equal(clampPasses(0), 1);
+assert.equal(clampPasses("x"), 1); assert.equal(clampPasses(7), 4); assert.equal(clampPasses(0), 1);
 const multi = size({ critical: 6, important: 14, routine: 25, passes: 2 }, bf0);
 const half = multi.hardLimit / 2; // the first half of the budget is spent at full strength
 assert.equal(plan(half, multi).downgrades.length, 0);
@@ -78,9 +78,11 @@ assert.equal(plan(500000, { ...multi, models: { lensImportant: "inherit", lens: 
 // installer: governor files, pass cap, reports location, tool allowlists
 const rrDir = path.join(dir, "review-reports");
 assert.ok(fs.existsSync(path.join(rrDir, "budget.cjs")) && fs.existsSync(path.join(rrDir, "budget.json")));
+assert.equal((JSON.parse(fs.readFileSync(path.join(rrDir, "budget.json"), "utf8")) as { lessonsCap?: number }).lessonsCap, 20); // J5-2: retro.cjs --prune with no cap reads it
 const runFile = path.join(dir, "run.json");
 const sized = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "6", "--important", "14", "--routine", "25", "--complexity", "normal", "--out", runFile], { encoding: "utf8" })) as { hardLimit: number };
 assert.equal(sized.hardLimit, 60000 + 6 * 28000 + 14 * 12000 + 25 * 1200); // budget preset: 426k, under its 600k ceiling
+assert.throws(() => execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "1", "--important", "1", "--routine", "1", "--out", "--passes", "2"], { stdio: "pipe" }), /--out needs a value/); // J4-9: a flag needs a value
 const live = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "300000", runFile], { encoding: "utf8" })) as { state: string; models: Record<string, string> };
 assert.equal(live.state, "degraded");
 assert.equal(live.models.lens, "sonnet"); // critical-file lenses hold their floor
@@ -127,7 +129,7 @@ console.log("lessons cap ok");
 const rv = render("code-reviewer", loadConfig({ preset: "standard" }), "/x");
 assert.match(rv, /regression and simplicity/);
 assert.match(rv, /second-opinion: <path>/);
-assert.match(rv, /^effort: medium$/m); // effort lives in each agent's frontmatter (documented), not in a per-spawn rule
+assert.match(rv, /^effort: medium$/m); // default effort lives in each agent's frontmatter; only the security lens and large critical files get a per-spawn effort: high
 assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "CLAUDE-routing.md"), "utf8"), /Critique or improve a system/);
 console.log("quality lens and routing ok");
 
@@ -163,6 +165,9 @@ const L = (n: number, hits: number) => `- [false-positive] rule ${n} | area=any 
 fs.writeFileSync(les, [L(1, 1), L(1, 1), L(2, 2), L(3, 3), L(4, 4), L(5, 5), L(6, 6)].join("\n"));
 execFileSync("node", [path.join(rrDir, "retro.cjs"), "--prune", les, "5"], { encoding: "utf8" });
 assert.equal(fs.readFileSync(les, "utf8").split("\n").filter(Boolean).length, 5); // the duplicate is dropped and the cap holds
+fs.writeFileSync(les, Array.from({ length: 25 }, (_, n) => L(n, 1)).join("\n"));
+execFileSync("node", [path.join(rrDir, "retro.cjs"), "--prune", les], { encoding: "utf8" });
+assert.equal(fs.readFileSync(les, "utf8").split("\n").filter(Boolean).length, 20); // no cap given: the lessonsCap the installer wrote to budget.json applies
 const vf = path.join(dir, "rep2", "pass-1"); fs.mkdirSync(vf, { recursive: true });
 fs.writeFileSync(path.join(vf, "verdicts.json"), JSON.stringify({ verdicts: [{ id: "a", source: "verified", verdict: "REFUTED", summary: "Guard exists upstream" }] }));
 assert.match(execFileSync("node", [path.join(rrDir, "retro.cjs"), path.join(dir, "rep2")], { encoding: "utf8" }), /false-positive/);
@@ -196,6 +201,13 @@ const own = path.join(dir, "OWN.md");
 fs.writeFileSync(own, "## Agent routing\nmine\n");
 assert.match(addRouting(own), /left as is/);
 assert.equal(fs.readFileSync(own, "utf8"), "## Agent routing\nmine\n");
+const fenced = path.join(dir, "FENCED.md");
+fs.writeFileSync(fenced, "# mine\n```sh\n# Agent routing script\n```\n");
+assert.match(addRouting(fenced), /routing block added/); // a comment inside fenced code is not an own section
+const latin = path.join(dir, "LATIN.md");
+fs.writeFileSync(latin, Buffer.from("caf\xe9\n", "latin1"));
+assert.match(addRouting(latin), /not valid UTF-8/);
+assert.deepEqual(fs.readFileSync(latin), Buffer.from("caf\xe9\n", "latin1")); // J4-3: left byte-identical
 const dup = path.join(dir, "DUP.md");
 const S = "<!-- claude-agentic-harness:start -->", E = "<!-- claude-agentic-harness:end -->";
 fs.writeFileSync(dup, `text\n${S}\nm\n${S}\nq\n${E}\n`);

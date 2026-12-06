@@ -14,11 +14,12 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 | **review-scout** | Cheap first pass: reads every diff and tags risk | haiku |
 | **review-lens** | Deep review of risky files through one lens: correctness, contracts, security, regression and simplicity | sonnet (security: opus) |
 | **review-verifier** | Tries to refute each finding; checks changed contracts across files | opus |
+| **review-judge** | Independent judge in the loop: re-traces every claim from the code; no web tools | opus (`claude-mythos-5-2` in `max`) |
 | **researcher** | Plans, research, brainstorming, exploring unfamiliar code, root-causing | opus |
 | **implementer** | Builds a well-specified task and runs the repo's tests and linters | sonnet |
 | **scout** | Mechanical work: grep, listing, log summaries | haiku |
 | **deep-thinker** | Last resort for a hard design call | opus (`fable` in `max`) |
-| **security-auditor** | Last resort for one decisive security verdict, or the loop's judge in `max` | opus (mythos-class in `max`) |
+| **security-auditor** | Last resort for one decisive security verdict | opus (mythos-class in `max`) |
 
 ## The loop, and why you can trust it
 
@@ -85,7 +86,7 @@ node dist/install.js --token-limit 800000      # your own ceiling for the first 
 
 How it works: every subagent result reports its tokens; the reviewer keeps a running total, calls `budget.cjs size ...` once after the scan, then `budget.cjs <total>` before each phase and passes the returned models to the next spawns. It is plain TypeScript with no model calls; only the script decides.
 
-**Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop; a real run on a demo repo that sized itself to exactly `100k + 3 x 45k + 1 x 2k = 237k` and used 85k; an earlier run with a tiny step that showed real model swaps in the transcripts. **Not yet run:** a real 40 to 50 file PR.
+**Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop; a real run on a demo repo that sized itself to exactly `100k + 3 x 45k + 1 x 2k = 237k` and used 85k; an earlier run with a tiny step that showed real model swaps in the transcripts. A 66-file change has since run; no hard stop was hit, and later loops showed one to two model downgrades.
 
 **Honest limits**
 - The per-tier costs come from two small demo reviews (about 20 to 25k tokens per deeply reviewed file). Tune them with `--token-scale` after your first big review.
@@ -112,7 +113,7 @@ The review design follows [*Designing an AI code review agent*](https://www.pune
 | 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
 | 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
 
-Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow, and nothing yet measures precision across runs. `eval.js` scores recall, precision and tokens per matched bug for any case you add, but the repo ships one planted case and no regression gate.
+Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Known limits: diffs over 3000 lines or 60 files stop and ask you to narrow, and nothing yet measures precision across runs. `eval.js` scores recall, precision and tokens per matched bug for any case you add, but the repo ships one planted case; the gate flags (`--min-recall`, `--max-false-alarms`) exist, but nothing runs them for you.
 
 ## How accurate is it?
 
@@ -129,4 +130,4 @@ Unmeasured. Runs so far: a toy repo with bugs the author planted, and one large 
 
 **Real runs:** a single-pass fan-out and a two-pass loop on a toy repo (executed checks caught a broken caller; the loop fixed 4 bugs and stopped at its cap), a token-governor run showing real model swaps, and a 3-pass loop on one large real PR, which exposed and led to these fixes: the downgrade ladder no longer touches the judge or verifier, later passes are targeted, lenses get a second wave when they run out of turns, at most 12 files rank as critical, and the loop ceiling scales with passes.
 
-**Not exercised yet:** a hosted PR from a fork (separate checkout and `fix.patch`), `max` with the premium models, and self-learning producing a real lesson.
+**Large real run:** a 66-file security change over 8 passes (see the README's Evidence section). It exposed turn-limit failures, an unreviewed last fix and a fix that loaded the wrong record; all three are addressed. **Not exercised yet:** a hosted PR from a fork (separate checkout and `fix.patch`), the `standard` and `budget` presets on a large change, and whether lessons improve later reviews.

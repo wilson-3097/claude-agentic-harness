@@ -1,6 +1,6 @@
 // Retro helper for the code-reviewer agent. No model calls.
 //   node retro.cjs <report-folder>            print candidate lessons from pass-*/verdicts.json
-//   node retro.cjs --prune <lessons.md> [cap]  enforce the line cap in place (default 30; evicts lowest hits, then oldest)
+//   node retro.cjs --prune <lessons.md> [cap]  enforce the line cap in place (no cap = no eviction, only duplicates go; else evicts lowest hits, then oldest)
 // (fix-regression lessons are written by hand: the judge's verdicts alone cannot tell a regression from a new bug)
 // A lesson line: - [type] rule | area=<x> | hits=N | last=YYYY-MM-DD | ref=<folder>
 import fs from "node:fs";
@@ -65,7 +65,7 @@ export function prune(file: string, cap: number): void {
 
 if (require.main === module) {
   const [a, b, c] = process.argv.slice(2);
-  if (a === "--prune" && b) prune(b, parseInt(c ?? "") || 30);
+  if (a === "--prune" && b) prune(b, parseInt(c ?? "") || Infinity);
   else if (a) {
     const found = candidates(a);
     console.log(found.length ? found.join("\n") : "no candidate lessons");

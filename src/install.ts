@@ -51,6 +51,8 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   for (const f of ["base", "perCritical", "perImportant", "perRoutine"] as const) tb[f] = Math.round(tb[f] * k);
   cfg.tokenBudget = tb;
   if (!Number.isInteger(cfg.passes) || cfg.passes < 1 || cfg.passes > 3) throw new Error("passes must be 1, 2 or 3: the loop runs at most 3 passes");
+  const old = cfg as unknown as { judgeAgent?: string }; // a base-shape config names its judge by judgeAgent
+  if (cfg.models && !cfg.models["review-judge"]) { const m = cfg.models[(old.judgeAgent ?? "") as AgentName] ?? cfg.models.researcher; if (m) cfg.models["review-judge"] = m; }
   for (const a of AGENTS) if (!cfg.models?.[a]) throw new Error(`config has no model for ${a}`);
   return cfg;
 }
@@ -59,7 +61,7 @@ export function render(name: AgentName, cfg: Config, reportsDir: string): string
   const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
   const vars: Record<string, string> = {
     PASSES: String(cfg.passes),
-    PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes`,
+    PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes (each pass: review, verify, judge, fix, re-review)`,
     SECURITY_LENS_MODEL: cfg.securityLensModel,
     SECURITY_ESCALATION_AGENT: cfg.securityEscalationAgent,
     REPORTS_DIR: `${reportsDir}/review-reports`,
@@ -82,7 +84,8 @@ export function addRouting(file: string): string {
   const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const i = old.indexOf(START);
   const j = old.indexOf(END);
-  if ((i >= 0) !== (j >= 0) || (i >= 0 && j < i)) throw new Error(`${file}: the claude-agentic-harness markers are damaged (one is missing or out of order). Fix or remove them by hand, then re-run.`);
+  if ((i >= 0) !== (j >= 0) || (i >= 0 && j < i) || (i >= 0 && (old.indexOf(START, i + 1) >= 0 || old.indexOf(END, j + 1) >= 0))) throw new Error(`${file}: the claude-agentic-harness markers are damaged (one is missing, duplicated or out of order). Fix or remove them by hand, then re-run.`);
+  if (i < 0 && /^## Agent routing/m.test(old)) return `${file}: has its own "## Agent routing" section, left as is`;
   const next = i >= 0 && j > i ? old.slice(0, i) + block + old.slice(j + END.length) : old + (old && !old.endsWith("\n") ? "\n" : "") + (old ? "\n" : "") + block + "\n";
   if (next === old) return `${file}: routing block already current`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -157,8 +160,6 @@ function main(): void {
     }
     fs.writeFileSync(dst, text);
   }
-  // Routing is on by default for a user-level install (it only edits a marked block); a project install touches the repo's CLAUDE.md only when asked.
-  if (claudeMd ?? !project) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
   const rr = path.join(reportsBase, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
   for (const s of ["retro", "budget", "feedback", "eval"]) fs.copyFileSync(path.join(__dirname, `${s}.js`), path.join(rr, `${s}.cjs`)); // scripts are version-neutral, safe to refresh
@@ -173,6 +174,8 @@ function main(): void {
   const budgetPath = path.join(rr, "budget.json");
   if (project && fs.existsSync(budgetPath)) console.log(`note: a project install shares ${budgetPath}; its token settings were left as they are.`);
   else fs.writeFileSync(budgetPath, JSON.stringify(budgetFile, null, 2) + "\n");
+  // Routing is on by default for a user-level install (it only edits a marked block); a project install touches the repo's CLAUDE.md only when asked. Last, so a damaged-marker error leaves everything else installed.
+  if (claudeMd ?? !project) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
   console.log(`installed ${changes.length} agent file(s), the /review-loop command and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
 }
 

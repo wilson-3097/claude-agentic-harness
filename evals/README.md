@@ -6,7 +6,7 @@ A review tool is only as good as its measured recall and precision. This folder 
 node dist/eval.js evals/<case>/expected.json <report-folder>/pass-1/summary.json
 ```
 
-It prints recall (known bugs found), precision (findings that match a known bug), and what was missed or extra. A finding matches when the file name is the same and the line is within 3 (or the expected bug has no line).
+It prints recall (known bugs found), precision (findings that match a known bug), and what was missed or extra. A finding matches when its path is the expected path (or ends with `/` plus the expected path) and its line is within 3 of the expected line; an expected bug with no line matches on the path alone.
 
 ## Cases
 
@@ -14,7 +14,7 @@ It prints recall (known bugs found), precision (findings that match a known bug)
 
 ## Your own cases build themselves
 
-At the end of every loop the reviewer saves a case from the judge's verdicts to `~/.claude/review-reports/<repo>/evals/<branch>.json`. Confirmed bugs are `expected`; claims the judge refuted are `notBugs` (the reviewer should not raise them again). Nothing to run or pass. The case stays on your machine.
+At the end of every loop the reviewer saves a case from the judge's verdicts to `~/.claude/review-reports/<repo>/evals/<branch-or-PR-number>-pass-<N>.json`. Confirmed bugs are `expected`; claims the judge refuted are `notBugs` (the reviewer should not raise them again). Nothing to run or pass. The case stays on your machine.
 
 ```bash
 node ~/.claude/review-reports/eval.cjs <case.json> <summary.json> --min-recall 1 --max-false-alarms 0

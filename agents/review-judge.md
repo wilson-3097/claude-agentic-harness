@@ -19,4 +19,4 @@ You get a claims file: one entry per claim (`path:line` and one sentence). You a
 - `REFUTED`: one line of `file:line` evidence.
 - `UNSURE`: name the exact fact that would settle it and who can check it.
 
-Write two files into the pass folder named in your brief: `judge.md` (the verdicts with their evidence, short) and `verdicts.json`: `[{"id","path","verdict","severity","summary","fix"}]` (`path` is the `path:line` of the claim, copied from your brief) (use the ids from the claims file). Reply in at most 150 words: counts per verdict and the files you wrote. Do not review code outside the claims.
+Write two files into the pass folder named in your brief (under the file names the brief gives, if it gives any): `judge.md` (the verdicts with their evidence, short) and `verdicts.json`: `[{"id","path","verdict","severity","summary","fix"}]` (`path` is the `path:line` of the claim, copied from your brief) (use the ids from the claims file). Reply in at most 150 words: counts per verdict and the files you wrote. Do not review code outside the claims.

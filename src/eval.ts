@@ -35,8 +35,8 @@ export function score(expected: Expected[], found: Found[], tokens?: number, not
 }
 
 const asCase = (v: unknown): Case => (Array.isArray(v) ? { expected: v as Expected[], notBugs: [] } : { expected: (v as Case).expected ?? [], notBugs: (v as Case).notBugs ?? [] });
-const where = (v: { path?: string; summary?: string }): Expected | undefined => {
-  const m = /([\w./@-]+\.[a-z]{1,5}):(\d+)/i.exec(v.path ?? "") ?? /([\w./@-]+\.(?:js|ts|tsx|jsx|py|sql|go|java|rb|rs|php|cs)):(\d+)/.exec(v.summary ?? "");
+const where = (v: { path?: string; summary?: string; verdict?: string }): Expected | undefined => {
+  const m = /([\w./@-]+\.[a-z]{1,5}):(\d+)/i.exec(v.path ?? "") ?? (v.verdict === "CONFIRMED-BUG" ? /([\w./@-]+\.(?:js|ts|tsx|jsx|py|sql|go|java|rb|rs|php|cs)):(\d+)/.exec(v.summary ?? "") : null);
   return m ? { id: "", path: m[1]!, line: Number(m[2]) } : undefined;
 };
 
@@ -65,7 +65,13 @@ if (require.main === module) {
     console.log(`case saved: ${c.expected.length} expected bug(s), ${c.notBugs.length} known false alarm(s) -> ${rest[0]}`);
   } else {
     if (!a || !b) { console.error("usage: eval.js <case.json> <summary.json> [--min-recall R] [--max-false-alarms N]"); process.exit(1); }
-    const flag = (n: string): number | undefined => { const i = rest.indexOf(n); return i >= 0 ? Number(rest[i + 1]) : undefined; };
+    const flag = (n: string): number | undefined => {
+      const i = rest.indexOf(n);
+      if (i < 0) return undefined;
+      const v = rest[i + 1], x = v === undefined || v.trim() === "" ? Number.NaN : Number(v);
+      if (!Number.isFinite(x)) { console.error(`${n} needs a number`); process.exit(1); }
+      return x;
+    };
     const c = asCase(JSON.parse(fs.readFileSync(a, "utf8")));
     const s = JSON.parse(fs.readFileSync(b, "utf8")) as { findings?: Found[]; tokens?: { used?: number } };
     const r = score(c.expected, s.findings ?? [], s.tokens?.used, c.notBugs);

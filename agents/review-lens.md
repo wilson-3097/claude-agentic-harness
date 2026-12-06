@@ -18,9 +18,9 @@ Report only real defects the change adds or makes worse. Each finding needs:
 - what is wrong, in one sentence
 - the concrete input or state that makes it fail, and what happens
 - the smallest fix
+- confidence: `high` (you traced it in the code) or `medium` (it depends on something you could not see; say what)
 
 Exception, for the regression-and-simplicity lens only: duplicated, dead or unneeded code is reported as a `nit` with its evidence instead of a failing input: both locations of the duplicate, or the unused symbol plus the search that shows nothing uses it. Never raise it above `nit` unless it causes a bug.
-- confidence: `high` (you traced it in the code) or `medium` (it depends on something you could not see; say what)
 
 No style points, no "consider", no praise. If a file is clean under your lens, say so in one line. Follow the repo conventions given in the brief and report clear breaches of them as findings.
 

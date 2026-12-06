@@ -145,7 +145,7 @@ assert.match(render("code-reviewer", loadConfig({ preset: "standard", tokenLimit
 const jt = render("review-judge", loadConfig(), "/x");
 assert.ok(!/WebFetch|WebSearch/.test(jt), "the judge has no web tools");
 assert.match(jt, /^tools: Read, Grep, Glob, Bash, Write$/m);
-assert.match(render("code-reviewer", loadConfig({ passes: "1" }), "/x"), /Default is a single review pass \(no judge or fix\) \(each pass/);
+assert.match(render("code-reviewer", loadConfig({ passes: "1" }), "/x"), /Default is a single review pass \(no judge or fix\); ask for/);
 // a project install never overwrites the shared user-level budget; damaged CLAUDE.md markers are refused
 const budgetFile0 = path.join(home, ".claude", "review-reports", "budget.json");
 const before = fs.readFileSync(budgetFile0, "utf8");
@@ -172,7 +172,8 @@ console.log("critique-round hardening ok");
 const hv = path.join(dir, "hv", "pass-1"); fs.mkdirSync(hv, { recursive: true });
 fs.writeFileSync(path.join(hv, "verdicts.json"), JSON.stringify([
   { id: "A1", path: "src/a.ts:10", verdict: "CONFIRMED-BUG", summary: "x" },
-  { id: "A2", verdict: "REFUTED", summary: "guard at src/b.ts:20 covers it" },
+  { id: "A2", path: "src/b.ts:20", verdict: "REFUTED", summary: "guard at src/b.ts:20 covers it" },
+  { id: "A4", verdict: "REFUTED", summary: "guard at src/d.ts:3 covers it" },
   { id: "A3", path: "src/c.ts:5", verdict: "UNSURE", summary: "y" }]));
 const hc = harvest(hv);
 assert.deepEqual(hc.expected.map((e) => [e.id, e.path, e.line]), [["A1", "src/a.ts", 10]]);
@@ -190,4 +191,17 @@ assert.match(fs.readFileSync(path.join(rt, "CLAUDE.md"), "utf8"), /claude-agenti
 const rt2 = fs.mkdtempSync(path.join(os.tmpdir(), "rt-"));
 execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt2, "--no-claude-md"], { stdio: "pipe" });
 assert.ok(!fs.existsSync(path.join(rt2, "CLAUDE.md")), "--no-claude-md opts out");
+// J1/J3: a hand-written routing section is left alone; a duplicated marker is refused without losing text
+const own = path.join(dir, "OWN.md");
+fs.writeFileSync(own, "## Agent routing\nmine\n");
+assert.match(addRouting(own), /left as is/);
+assert.equal(fs.readFileSync(own, "utf8"), "## Agent routing\nmine\n");
+const dup = path.join(dir, "DUP.md");
+const S = "<!-- claude-agentic-harness:start -->", E = "<!-- claude-agentic-harness:end -->";
+fs.writeFileSync(dup, `text\n${S}\nm\n${S}\nq\n${E}\n`);
+assert.throws(() => addRouting(dup), /markers are damaged/);
+assert.ok(fs.readFileSync(dup, "utf8").includes("m\n"));
+// J7: a REFUTED verdict with no usable path is skipped (checked above: A4 is not in notBugs)
+// J5: a gate flag without a number fails
+assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--min-recall"], { stdio: "pipe" }), /Command failed/);
 console.log("eval set ok");

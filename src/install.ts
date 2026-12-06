@@ -93,7 +93,7 @@ export function addRouting(file: string): string {
 function main(): void {
   const a = process.argv.slice(2);
   const opt: LoadOptions & { sets: string[] } = { sets: [] };
-  let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false, claudeMd = false;
+  let target = path.join(os.homedir(), ".claude"), project = false, dry = false, force = false, claudeMd: boolean | undefined;
   const val = (flag: string, i: number): string => {
     const v = a[i + 1];
     if (v === undefined || v.startsWith("--")) throw new Error(`${flag} needs a value`);
@@ -113,7 +113,8 @@ function main(): void {
     else if (k === "--dry-run") dry = true;
     else if (k === "--force") force = true;
     else if (k === "--claude-md") claudeMd = true;
-    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--lessons-cap N] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
+    else if (k === "--no-claude-md") claudeMd = false;
+    else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--lessons-cap N] [--token-limit N] [--token-scale X] [--project | --target DIR] [--claude-md | --no-claude-md] [--dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
   const cfg = loadConfig(opt);
@@ -156,10 +157,11 @@ function main(): void {
     }
     fs.writeFileSync(dst, text);
   }
-  if (claudeMd) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
+  // Routing is on by default for a user-level install (it only edits a marked block); a project install touches the repo's CLAUDE.md only when asked.
+  if (claudeMd ?? !project) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
   const rr = path.join(reportsBase, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
-  for (const s of ["retro", "budget", "feedback"]) fs.copyFileSync(path.join(__dirname, `${s}.js`), path.join(rr, `${s}.cjs`)); // scripts are version-neutral, safe to refresh
+  for (const s of ["retro", "budget", "feedback", "eval"]) fs.copyFileSync(path.join(__dirname, `${s}.js`), path.join(rr, `${s}.cjs`)); // scripts are version-neutral, safe to refresh
   const budgetFile: BudgetFile = {
     sizing: cfg.tokenBudget,
     stepEvery: 0, // replaced per review by `budget.cjs size`

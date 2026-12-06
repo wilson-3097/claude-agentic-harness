@@ -89,10 +89,10 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 | `researcher` | brainstorm, plan, research, root-cause | opus |
 | `deep-thinker`, `security-auditor` | last resort for one hard call | opus (higher in `max`) |
 
-Not just reviews. The routing block (offered during install, recommended) makes Claude size up **every request first** and hand it to the right agent and model, so you never have to say "use this agent":
+Not just reviews. The routing block (added by default at install) makes Claude size up **every request first** and hand it to the right agent and model, so you never have to say "use this agent":
 
 ```bash
-node dist/install.js --claude-md      # adds a marked block to ~/.claude/CLAUDE.md; safe to re-run
+node dist/install.js --no-claude-md   # the block is added by default; this skips it
 ```
 
 It covers whole workflows, not only single hand-offs. "Do all the security fixes" becomes: triage (opus), one implementer per independent fix in parallel (sonnet), an opus review of each sensitive fix by an agent that did not write it, then the review loop on the whole change. It also sets the effort level per agent. Routing is steering, not a guarantee. Skim what it picked at first.

@@ -12,7 +12,17 @@ It prints recall (known bugs found), precision (findings that match a known bug)
 
 - `invoice-shop`: 4 bugs planted by the author in a 5-file toy repo (auth bypass, a broken caller, truncating rounding, unrounded tax). **This only proves the plumbing.** A reviewer cannot be judged on bugs its author planted.
 
-## Add a real case
+## Your own cases build themselves
+
+At the end of every loop the reviewer saves a case from the judge's verdicts to `~/.claude/review-reports/<repo>/evals/<branch>.json`. Confirmed bugs are `expected`; claims the judge refuted are `notBugs` (the reviewer should not raise them again). Nothing to run or pass. The case stays on your machine.
+
+```bash
+node ~/.claude/review-reports/eval.cjs <case.json> <summary.json> --min-recall 1 --max-false-alarms 0
+```
+
+Re-review the same branch after a change to the harness, score the new `summary.json`, and a changed number is a real signal. The exit code is 1 when a gate fails. The truth is the judge's, not a human's: a regression check, not proof. Edit the case by hand when you know better.
+
+## Add a real case by hand
 
 1. Pick a past PR whose bugs were found later (a revert, a hotfix, a bug report that names the PR).
 2. Write `expected.json` with those bugs (file and line).

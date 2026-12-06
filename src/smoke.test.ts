@@ -6,7 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { AGENTS, addRouting, loadConfig, render } from "./install";
 import { clampPasses, plan, size, type BudgetFile } from "./budget";
-import { score } from "./eval";
+import { score, harvest } from "./eval";
 
 const root = path.join(__dirname, "..");
 const presets = Object.keys((JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: object }).presets);
@@ -167,3 +167,27 @@ const vf = path.join(dir, "rep2", "pass-1"); fs.mkdirSync(vf, { recursive: true 
 fs.writeFileSync(path.join(vf, "verdicts.json"), JSON.stringify({ verdicts: [{ id: "a", source: "verified", verdict: "REFUTED", summary: "Guard exists upstream" }] }));
 assert.match(execFileSync("node", [path.join(rrDir, "retro.cjs"), path.join(dir, "rep2")], { encoding: "utf8" }), /false-positive/);
 console.log("critique-round hardening ok");
+
+// eval set: harvest from a judged pass, false-alarm tracking, gate, and routing on by default
+const hv = path.join(dir, "hv", "pass-1"); fs.mkdirSync(hv, { recursive: true });
+fs.writeFileSync(path.join(hv, "verdicts.json"), JSON.stringify([
+  { id: "A1", path: "src/a.ts:10", verdict: "CONFIRMED-BUG", summary: "x" },
+  { id: "A2", verdict: "REFUTED", summary: "guard at src/b.ts:20 covers it" },
+  { id: "A3", path: "src/c.ts:5", verdict: "UNSURE", summary: "y" }]));
+const hc = harvest(hv);
+assert.deepEqual(hc.expected.map((e) => [e.id, e.path, e.line]), [["A1", "src/a.ts", 10]]);
+assert.deepEqual(hc.notBugs.map((e) => [e.id, e.path, e.line]), [["A2", "src/b.ts", 20]]);
+const hs = score(hc.expected, [{ path: "src/a.ts:11" }, { path: "src/b.ts:21" }], undefined, hc.notBugs);
+assert.deepEqual([hs.recall, hs.falseAlarms], [1, ["A2"]]);
+const hcFile = path.join(dir, "hv", "case.json"), hsFile = path.join(dir, "hv", "summary.json");
+execFileSync("node", [path.join(rrDir, "eval.cjs"), "harvest", hv, hcFile]);
+fs.writeFileSync(hsFile, JSON.stringify({ findings: [{ path: "src/a.ts:10" }, { path: "src/b.ts:20" }] }));
+assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--max-false-alarms", "0"], { stdio: "pipe" }));
+execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--min-recall", "1"], { stdio: "pipe" });
+const rt = fs.mkdtempSync(path.join(os.tmpdir(), "rt-"));
+execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt], { stdio: "pipe" });
+assert.match(fs.readFileSync(path.join(rt, "CLAUDE.md"), "utf8"), /claude-agentic-harness:start/, "routing is installed by default");
+const rt2 = fs.mkdtempSync(path.join(os.tmpdir(), "rt-"));
+execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt2, "--no-claude-md"], { stdio: "pipe" });
+assert.ok(!fs.existsSync(path.join(rt2, "CLAUDE.md")), "--no-claude-md opts out");
+console.log("eval set ok");

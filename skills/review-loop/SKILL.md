@@ -1,5 +1,7 @@
 ---
+name: review-loop
 description: Run the review loop (review, verify, judge, fix, re-review, learn) with no further prompts, 3 passes, 4 for a very large change; I confirm any more
+disable-model-invocation: true
 argument-hint: "[PR number | blank for the current branch] [passes: 1-4, default {{PASSES}}]"
 ---
 

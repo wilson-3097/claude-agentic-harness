@@ -57,8 +57,18 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   return cfg;
 }
 
+export const SKILLS = ["review-loop"] as const;
+
 export function render(name: AgentName, cfg: Config, reportsDir: string): string {
-  const src = fs.readFileSync(path.join(root, "agents", `${name}.md`), "utf8");
+  return renderFile(`agents/${name}.md`, cfg, reportsDir);
+}
+
+export function renderSkill(name: (typeof SKILLS)[number], cfg: Config, reportsDir: string): string {
+  return renderFile(`skills/${name}/SKILL.md`, cfg, reportsDir);
+}
+
+function renderFile(rel: string, cfg: Config, reportsDir: string): string {
+  const src = fs.readFileSync(path.join(root, rel), "utf8");
   const vars: Record<string, string> = {
     PASSES: String(cfg.passes),
     PASSES_WORDS: cfg.passes === 1 ? "a single review pass (no judge or fix)" : `a loop of up to ${cfg.passes} passes (each pass runs review, verify, judge, fix, re-review)`,
@@ -70,8 +80,8 @@ export function render(name: AgentName, cfg: Config, reportsDir: string): string
   };
   const out = src
     .replace(/\{\{MODEL:([\w-]+)\}\}/g, (_m, a: AgentName) => cfg.models[a])
-    .replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => { const v = vars[k]; if (v === undefined) throw new Error(`unknown placeholder ${m} in ${name}`); return v; });
-  if (out.includes("{{")) throw new Error(`unrendered placeholder in ${name}`);
+    .replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => { const v = vars[k]; if (v === undefined) throw new Error(`unknown placeholder ${m} in ${rel}`); return v; });
+  if (out.includes("{{")) throw new Error(`unrendered placeholder in ${rel}`);
   return out;
 }
 
@@ -151,17 +161,26 @@ function main(): void {
   for (const [n, text] of changes) fs.writeFileSync(path.join(agentsDir, `${n}.md`), text);
   const cmdDir = path.join(target, "commands");
   fs.mkdirSync(cmdDir, { recursive: true });
-  for (const f of fs.readdirSync(path.join(root, "commands"))) {
-    const dst = path.join(cmdDir, f);
-    const text = fs.readFileSync(path.join(root, "commands", f), "utf8").replace(/\{\{REPORTS_DIR\}\}/g, `${display}/review-reports`).replace(/\{\{PASSES\}\}/g, String(cfg.passes));
-    if (fs.existsSync(dst) && fs.readFileSync(dst, "utf8") === text) continue;
-    if (fs.existsSync(dst) && !force) { console.log(`kept your existing command ${f} (use --force to replace it; it is backed up first)`); continue; }
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  // Writes a command or skill file: keeps a differing file unless --force, which backs it up first.
+  const put = (dst: string, text: string, what: string, backup: string): void => {
+    if (fs.existsSync(dst) && fs.readFileSync(dst, "utf8") === text) return;
+    if (fs.existsSync(dst) && !force) { console.log(`kept your existing ${what} (use --force to replace it; it is backed up first)`); return; }
     if (fs.existsSync(dst)) {
-      const b = path.join(target, "backups", `commands-${new Date().toISOString().replace(/[:.]/g, "-")}`);
-      fs.mkdirSync(b, { recursive: true });
-      fs.copyFileSync(dst, path.join(b, f));
+      const keep = path.join(target, "backups", `${backup}-${stamp}`, path.relative(target, dst));
+      fs.mkdirSync(path.dirname(keep), { recursive: true });
+      fs.copyFileSync(dst, keep);
     }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.writeFileSync(dst, text);
+  };
+  for (const f of fs.readdirSync(path.join(root, "commands"))) {
+    const text = fs.readFileSync(path.join(root, "commands", f), "utf8").replace(/\{\{REPORTS_DIR\}\}/g, `${display}/review-reports`).replace(/\{\{PASSES\}\}/g, String(cfg.passes));
+    put(path.join(cmdDir, f), text, `command ${f}`, "commands");
+  }
+  for (const s of SKILLS) {
+    put(path.join(target, "skills", s, "SKILL.md"), renderSkill(s, cfg, display), `skill ${s}`, "skills");
+    if (fs.existsSync(path.join(cmdDir, `${s}.md`))) console.log(`note: an older commands/${s}.md is still there; the ${s} skill replaces it, so you can delete the file.`);
   }
   const rr = path.join(reportsBase, "review-reports");
   fs.mkdirSync(rr, { recursive: true });
@@ -180,7 +199,7 @@ function main(): void {
   else fs.writeFileSync(budgetPath, JSON.stringify(budgetFile, null, 2) + "\n");
   // Routing is on by default for a user-level install (it only edits a marked block); a project install touches the repo's CLAUDE.md only when asked. Last, so a damaged-marker error leaves everything else installed.
   if (claudeMd ?? !project) console.log(addRouting(project ? path.join(process.cwd(), "CLAUDE.md") : path.join(target, "CLAUDE.md")));
-  console.log(`installed ${changes.length} agent file(s), the /review-loop command and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
+  console.log(`installed ${changes.length} agent file(s), the /review-loop skill and review-reports/retro.cjs.\nRestart Claude Code (or open /agents) to load them.`);
 }
 
 if (require.main === module) {

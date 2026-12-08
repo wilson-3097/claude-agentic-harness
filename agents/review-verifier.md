@@ -5,6 +5,7 @@ model: {{MODEL:review-verifier}}
 tools: Read, Grep, Glob, Bash
 effort: high
 omitClaudeMd: true
+disallowedTools: Write, Edit
 maxTurns: 100
 ---
 

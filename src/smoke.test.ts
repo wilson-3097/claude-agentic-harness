@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { AGENTS, addRouting, loadConfig, render } from "./install";
+import { AGENTS, SKILLS, addRouting, loadConfig, render, renderSkill } from "./install";
 import { clampPasses, plan, size, type BudgetFile } from "./budget";
 import { score, harvest } from "./eval";
 
@@ -35,7 +35,17 @@ assert.throws(() => run("--preset", "budget"), /Command failed/);
 run("--preset", "budget", "--force");
 assert.ok(fs.readdirSync(path.join(dir, "backups")).length === 1);
 assert.match(run("--preset", "budget"), /installed 0 agent/);
-assert.ok(fs.existsSync(path.join(dir, "commands", "review-loop.md")));
+assert.ok(fs.existsSync(path.join(dir, "skills", "review-loop", "SKILL.md")));
+assert.ok(!fs.existsSync(path.join(dir, "commands", "review-loop.md"))); // migrated to a skill
+const skillText = fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md"), "utf8");
+assert.match(skillText, /^name: review-loop$/m); assert.match(skillText, /^disable-model-invocation: true$/m);
+assert.ok(!skillText.includes("{{"), "skill placeholders rendered");
+fs.writeFileSync(path.join(dir, "skills", "review-loop", "SKILL.md"), "mine");
+run("--preset", "budget"); // a differing skill is kept without --force
+assert.equal(fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md"), "utf8"), "mine");
+run("--preset", "budget", "--force");
+assert.equal(fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md"), "utf8"), skillText);
+assert.ok(fs.readdirSync(path.join(dir, "backups")).some((b) => b.startsWith("skills-")));
 // CLAUDE.md routing: appended once between markers, rest of file untouched, idempotent
 const md = path.join(dir, "CLAUDE.md");
 fs.writeFileSync(md, "# mine\nkeep me\n");
@@ -217,3 +227,20 @@ assert.ok(fs.readFileSync(dup, "utf8").includes("m\n"));
 // J5: a gate flag without a number fails
 assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--min-recall"], { stdio: "pipe" }), /Command failed/);
 console.log("eval set ok");
+
+// frontmatter: new fields survive the model rewrite; read-only roles cannot write; plugin payload and manifests match
+const fm = (a: (typeof AGENTS)[number], preset = "standard"): string => render(a, loadConfig({ preset }), "/x").split("---\n")[1] as string;
+for (const a of AGENTS) assert.match(fm(a), /^maxTurns: \d+$/m, `${a} has maxTurns`);
+for (const a of ["review-scout", "review-lens"] as const) assert.match(fm(a), /^omitClaudeMd: true$/m, `${a} skips CLAUDE.md`);
+for (const a of ["review-scout", "review-lens", "review-verifier"] as const) assert.match(fm(a), /^disallowedTools: Write, Edit$/m, `${a} is read-only`);
+assert.match(fm("review-judge"), /^disallowedTools: Edit$/m); // the judge keeps Write for its report
+for (const p of presets) assert.match(fm("review-lens", p), /^omitClaudeMd: true\ndisallowedTools: Write, Edit$/m, `${p}: fields kept after render`);
+const pj = JSON.parse(fs.readFileSync(path.join(root, "plugin", ".claude-plugin", "plugin.json"), "utf8")) as { name: string; version: string };
+assert.equal(pj.version, (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version);
+const mk = JSON.parse(fs.readFileSync(path.join(root, ".claude-plugin", "marketplace.json"), "utf8")) as { plugins: { name: string; source: string }[] };
+assert.deepEqual([mk.plugins[0]?.name, mk.plugins[0]?.source], [pj.name, "./plugin"]);
+const inh = loadConfig({ preset: "inherit" });
+for (const a of AGENTS) assert.equal(fs.readFileSync(path.join(root, "plugin", "agents", `${a}.md`), "utf8"), render(a, inh, "~/.claude"), `plugin/${a} current`);
+for (const s of SKILLS) assert.equal(fs.readFileSync(path.join(root, "plugin", "skills", s, "SKILL.md"), "utf8"), renderSkill(s, inh, "~/.claude"));
+assert.match(fs.readFileSync(path.join(root, "plugin", "agents", "scout.md"), "utf8"), /^model: inherit$/m);
+console.log("frontmatter, skill and plugin ok");

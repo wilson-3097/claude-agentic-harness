@@ -6,7 +6,7 @@
   "private": true,
   "engines": { "node": ">=18" },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node dist/plugin.js",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node dist/smoke.test.js",
     "install-agents": "node dist/install.js"

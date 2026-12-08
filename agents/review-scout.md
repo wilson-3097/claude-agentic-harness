@@ -4,6 +4,7 @@ description: Light first pass for the code-reviewer agent. Reads the diff of eve
 model: {{MODEL:review-scout}}
 tools: Read, Grep, Glob, Bash
 omitClaudeMd: true
+disallowedTools: Write, Edit
 maxTurns: 30
 ---
 

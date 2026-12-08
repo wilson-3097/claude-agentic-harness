@@ -1,0 +1,11 @@
+{
+  "name": "claude-agentic-harness",
+  "owner": { "name": "wilson-3097" },
+  "plugins": [
+    {
+      "name": "claude-agentic-harness",
+      "source": "./plugin",
+      "description": "Configurable Claude Code review agents with a verify, judge, fix, learn loop"
+    }
+  ]
+}

@@ -19,7 +19,33 @@ You know the routine. Ask for a review. "Now verify that." "Now check the caller
 /review-loop 123        # a PR number, or blank for your current branch
 ```
 
+`/review-loop` is a skill (`skills/review-loop/SKILL.md`), and only you can start it.
+
 The loop is on for **every plan**, Pro included. Plans get token ceilings and models that fit them (Pro: 600k for the first pass). The report always lists what was read and what was not.
+
+## How it is organised
+
+The harness follows Anthropic's own `.claude` layout: one file per agent, a skill folder for the entry workflow, and a plugin that packages both. No giant prompt, no monolithic `CLAUDE.md`.
+
+```text
+this repo                              what gets installed (~/.claude, or .claude with --project)
+agents/<name>.md      10 agents    ->  agents/<name>.md        model, tools, turn limit, effort
+skills/review-loop/SKILL.md        ->  skills/review-loop/SKILL.md   loads only when you invoke it
+commands/review-feedback.md        ->  commands/review-feedback.md
+models.json           presets      ->  rendered into the files (standard, budget, max, inherit)
+.claude-plugin/marketplace.json    ->  (plugin route) plugin/ = agents/ + skills/ + .claude-plugin/plugin.json
+                                       (budget governor and routing block: installer route only)
+```
+
+| Traditional way | This structure |
+|---|---|
+| One pasted prompt or one big `CLAUDE.md` does every role | One file per role. Each agent sets its own `model`, `tools`, `disallowedTools`, `maxTurns` and `effort` in frontmatter, so you tune or swap one role without touching the rest |
+| Review rules sit in always-loaded context | The `review-loop` skill loads only when you invoke it (`disable-model-invocation: true`); the four review agents set `omitClaudeMd`, so they do not load your `CLAUDE.md` |
+| Nothing stops the reviewer editing your code | Reviewers are read-only by file: scout, lens and verifier forbid `Write` and `Edit`, the judge forbids `Edit`. Only the `implementer` edits |
+| Copy and paste to share it, then drift | Plugin: two commands install agents and skill, one update path |
+| One model for everything | Presets in `models.json` are rendered into each file: `standard`, `budget`, `max`, `inherit` |
+| Scope is whatever you pasted | User scope (`~/.claude`) or project scope (`--project`) |
+| A re-install clobbers your edits | The installer keeps any differing file unless you pass `--force`, and backs it up to `~/.claude/backups/` first |
 
 ## What you get
 
@@ -35,7 +61,7 @@ The loop is on for **every plan**, Pro included. Plans get token ceilings and mo
 | **Your own eval set** | Every loop saves its verdicts as a scoring case in `~/.claude/review-reports/<repo>/evals/`. |
 | **Picks the agent for you** | A routing block in your `CLAUDE.md` sends each task to the right agent and model. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
-| **Safe by default** | The review itself never pushes, posts, commits or touches your branch. PR fixes come back as a patch. On a local branch the fix step writes **uncommitted changes** to your working tree (skipped for files you edited meanwhile), which you can discard. Reports stay on your machine. |
+| **Safe by default** | The review itself never pushes, posts, commits or touches your branch, and its reviewers are read-only (`disallowedTools: Write, Edit`); only the implementer edits. PR fixes come back as a patch. On a local branch the fix step writes **uncommitted changes** to your working tree (skipped for files you edited meanwhile), which you can discard. Reports stay on your machine. |
 
 ## The loop
 
@@ -60,7 +86,7 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 - After a run, a retro step writes short lessons for that repo (for example, a pattern that keeps producing false alarms).
 - The next review reads them first, so you do not re-explain your codebase.
 - Promoting a lesson to a global rule needs **your** approval. Nothing rewrites itself behind your back.
-- Lessons come from your real loop runs. A lesson can lower a suspect's priority and never stops a check; refutation lessons are ignored for security files and until they repeat.
+- Lessons live in plain files under `~/.claude/review-reports/`, outside your repo, so nothing is added to your project. Lessons come from your real loop runs. A lesson can lower a suspect's priority and never stops a check; refutation lessons are ignored for security files and until they repeat.
 - The lessons file is capped so every review stays cheap to start: 20 lines on `budget`, 60 on `standard`, 100 on `max`. Lowest-hit and oldest lessons are dropped first. Change it with `--lessons-cap N`.
 
 ## Spend tokens like you mean it
@@ -153,17 +179,26 @@ node dist/install.js --preset standard
 | Max with top-tier access | `max` | adds fable and a mythos-class judge | 3 passes |
 | Unsure, or one model | `inherit` | whatever your session uses | 2 passes |
 
-Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents with the same names are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
+Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents, commands and skills that differ are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
 
 The installer also adds the routing block to your `~/.claude/CLAUDE.md` (marked, safe to re-run; `--no-claude-md` skips it; left alone when CLAUDE.md already has its own Agent routing section). Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
 
 Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch".
 
+**As a plugin.** For the agents and the `/claude-agentic-harness:review-loop` skill without cloning anything:
+
+```text
+/plugin marketplace add wilson-3097/claude-agentic-harness
+/plugin install claude-agentic-harness@claude-agentic-harness
+```
+
+Plugin agents run on your session's model (the `inherit` preset). Claude Code applies a plugin agent's tools, turn limit, effort and `omitClaudeMd` settings; it does not apply `hooks`, `mcpServers` or `permissionMode` from plugin agents, and this harness does not use them. The installer above stays the way to pick a preset (`standard`, `budget`, `max`), set a token limit, get the budget governor (`budget.cjs`) and add the routing block.
+
 ## Safe by design
 
 - The review itself never edits your files, posts to GitHub, pushes, or touches your branch. A PR is reviewed in a separate checkout and fixes come back as `fix.patch`. On a local branch, confirmed fixes are written to your working tree as uncommitted changes (never committed), and only for files you have not edited since the current pass began (checked by content hash, taken again at the start of every pass). Do not edit those files while a loop runs.
 - Only the implementer edits, only for judge-confirmed bugs, and never commits.
-- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools. Helpers keep `Bash` to read git history and run checks. For untrusted code, run the review in a container or a disposable machine.
+- Diffs, PR text and code are treated as data, never instructions. Every agent has a tool allowlist, and the scout, lens, verifier and judge also carry `disallowedTools` so they cannot edit files (edit `tools:` in `agents/*.md` and re-run the installer). The judge has no web tools. Helpers keep `Bash` to read git history and run checks. For untrusted code, run the review in a container or a disposable machine.
 - Nothing leaves your machine except normal Claude API calls.
 
 ## Help it get better

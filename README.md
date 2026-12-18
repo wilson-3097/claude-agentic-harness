@@ -51,13 +51,13 @@ models.json           presets      ->  rendered into the files (standard, budget
 
 | | |
 |---|---|
-| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at the pass cap (3 at most). Past that it asks you first. |
+| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at the pass cap (2 by default, 3 at most). Past that it asks you first. |
 | **Findings checked twice** | A verifier tries to refute every finding (up to 24 per pass). A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
 | **Full coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
 | **Spend where it matters** | Cheap scouts read everything first. Budget follows how **critical** the files are, not how many there are. |
 | **Last fixes get checked too** | After the final fix, a report-only closing check re-reads exactly what changed, so a late fix cannot slip through. |
 | **Big changes stay checked** | Verifier and judge work in batches, so a 60-file change gets the same scrutiny as a 6-file one. |
-| **You stay in charge of length** | Up to 3 passes. Past that it stops and asks you. |
+| **You stay in charge of length** | 2 passes by default, 3 at most. Past that it stops and asks you. |
 | **Your own eval set** | Every loop saves its verdicts as a scoring case in `~/.claude/review-reports/<repo>/evals/`. |
 | **Picks the agent for you** | The installer-owned `~/.claude/rules/routing.md` (from `snippets/routing.md`) sends each task to the right agent and model. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
@@ -68,11 +68,11 @@ models.json           presets      ->  rendered into the files (standard, budget
 <img src="assets/loop.svg" alt="The review loop" width="100%"/>
 
 1. **Scan and size.** Haiku-class scouts read every file once and rank it critical, important or routine. The token budget is sized from that ranking.
-2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI).
+2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI). The depth follows a **risk tier**, recorded as `riskTier` in `summary.json`: `low` (docs, copy, formatting) runs at most the correctness lens and no judge; `medium` (everything else) runs the normal lenses and judges only the claims the verifier dropped or left open; `high` (auth, permissions, tenancy, migrations, secrets, payments, dependencies, CI or deploy, or unsure) runs every lens including security and judges every claim.
 3. **Verify.** A verifier tries to knock down each finding against the real code.
 4. **Judge.** A fresh agent with no web access rules on each claim from the code alone, without seeing the verifier's reasoning.
 5. **Fix.** Only confirmed bugs are fixed. For a PR you get a `fix.patch` to apply. On your local branch the fix is left as uncommitted changes, and skipped for any file you edited meanwhile.
-6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap, never more than 3.
+6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap (2 by default), never more than 3.
 7. **Report.** One numbered report per pass in `~/.claude/review-reports/`, never inside your repo.
 
 Want a second reviewer? Ask for a second opinion and, if the Superpowers review or `/code-review` is installed, `/review-loop` runs it first and feeds its findings into the same verify-and-judge steps. It is opt-in because it costs a full extra review.
@@ -118,9 +118,11 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 | `scout` | find files, grep, summarise logs | haiku |
 | `implementer` | build a defined task, run tests | sonnet |
 | `researcher` | brainstorm, plan, research, root-cause | opus |
-| `deep-thinker`, `security-auditor` | last resort for one hard call | opus (higher in `max`) |
+| `deep-thinker`, `security-auditor` | last resort for one hard call | opus (`max`: fable; see below) |
 
-Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) makes Claude size up **every request first** and hand it to the right agent and model, so you never have to say "use this agent":
+Effort is set per agent in its frontmatter: `low` for `scout` and `review-scout`; `medium` for `code-reviewer`, `implementer` and `review-lens`; `high` for `researcher`, `deep-thinker`, `security-auditor`, `review-verifier` and `review-judge`. `security-auditor` runs on fable unless you have Mythos access: the `max` preset names `mythos`, which needs Cyber Verification Program access.
+
+Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) is inline first: Claude does the work itself and delegates only for parallel independent work, noisy reads that would flood the context, a fresh-context review, or a well-scoped task a cheaper model can do. When a check or result fails it escalates one tier, never up front. The escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met. If you name an agent, it uses that one:
 
 ```bash
 node dist/install.js --no-routing   # rules/routing.md is written by default; this skips it
@@ -170,18 +172,18 @@ node dist/install.js --dry-run            # preview
 node dist/install.js --preset standard
 ```
 
-**Every plan gets the loop.** The default is a 2-pass loop; ask for "a single review" if you want one pass; the cap is always 3.
+**Every plan gets the loop.** The default is a 2-pass loop; ask for "a single review" if you want one pass; you can ask for up to 3, never more.
 
 | Your plan | Preset | Models | Loop |
 |---|---|---|---|
 | Pro | `budget` | sonnet, haiku | 2 passes, smaller budgets |
 | Max | `standard` | opus, sonnet, haiku | 2 passes |
-| Max with top-tier access | `max` | adds fable; security-auditor names mythos (needs Cyber Verification Program access) | 3 passes |
+| Max with top-tier access | `max` | adds fable; security-auditor and the judge name mythos (needs Cyber Verification Program access; without it use `--set security-auditor=fable`) | 3 passes |
 | Unsure, or one model | `inherit` | whatever your session uses | 2 passes |
 
 Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents, commands and skills that differ are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
 
-The installer owns `~/.claude/rules/routing.md` and rewrites it whole from `snippets/routing.md` (`--no-routing` skips it). It never edits your `CLAUDE.md`. Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
+The installer owns `~/.claude/rules/routing.md` and rewrites it whole from `snippets/routing.md` (`--routing` is the default, `--no-routing` skips it). A hand-edited `routing.md` is backed up to `~/.claude/backups/` before it is replaced. The installer never edits your `CLAUDE.md`; if that file still holds an old `claude-agentic-harness:start/end` block, it warns and you remove the block by hand. Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
 
 **Keep your own settings in a file, and check for drift.** Put a full config (the shape of a `models.json` preset) in a file such as `local.json` and pass `--config local.json`. `--check` renders it in memory and compares it with what is installed (agents, commands, skill, `rules/routing.md`, review-reports scripts and `budget.json`): it prints the files that differ and exits 1 on drift, 0 when clean. `local.json` in this repo is the maintainer's live setup: the `max` preset with the judge on opus, 2 passes and a 1.5M token ceiling.
 
@@ -217,12 +219,13 @@ After a review, run:
 
 It prints an anonymous block (counts only: no file names, titles, code or repo names). Paste it into a [feedback issue](../../issues/new/choose) with three lines: real bugs, false alarms, missed bugs. That is the evidence that tunes the next version.
 
-It also asks you to label each finding (`real`, `false-alarm`, or a `missed` bug) and saves the labels to `~/.claude/review-reports/labels.jsonl` (opaque run id, finding id, stage, label, date; no code, file or repo names). `node ~/.claude/review-reports/review-precision.cjs` then prints verifier precision, judge precision and the missed count. Labels never leave your machine. Each pass's `summary.json` is also checked by `validate-summary.cjs` (verdict values, `fixed` as a list, numeric token fields).
+It also asks you to label each finding (`real`, `false-alarm`, or a `missed` bug) and saves the labels to `~/.claude/review-reports/labels.jsonl` (opaque run id, finding id, stage, label, date; no code, file or repo names). `node ~/.claude/review-reports/review-precision.cjs` then prints verifier precision, judge precision and the missed count. Relabelling a finding counts once. Labels never leave your machine. Every pass's `summary.json` is checked by `validate-summary.cjs` (verdict values, `fixed` as a list, numeric token fields).
 
 ## More
 
 - [docs/DESIGN.md](docs/DESIGN.md): how the loop, self-learning and budget work, and the design principles.
 - [evals/](evals/README.md): score the reviewer on your own cases.
 - `node dist/install.js --help` lists every flag. `npm test` verifies the install.
+- Contributors: `scripts/verify-stop.sh` is an optional Claude Code Stop hook. It runs `npm test` when `src/`, `agents/`, `snippets/` or test files changed since the upstream base, skips it when the same tree already passed (cached per tree), and never blocks twice in a row. Wire it into your own `.claude/settings.json` if you want it.
 
 MIT

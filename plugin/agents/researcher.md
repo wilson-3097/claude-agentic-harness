@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Default tier for work that needs judgment — writing plans and specs, researching, exploring unfamiliar code, reviewing code, judging other agents' output, hard design and architecture trade-offs, root-causing bugs, and security or authorization hunting, verification and review.
+description: Default tier for work that needs judgment — writing plans and specs, researching, exploring unfamiliar code, reviewing code, judging other agents' output, design and architecture trade-offs, root-causing bugs, and security or authorization hunting, verification and review.
 model: inherit
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 effort: high

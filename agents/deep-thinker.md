@@ -1,8 +1,10 @@
 ---
 name: deep-thinker
-description: LAST RESORT, most expensive tier. Use only for a design decision, architecture trade-off or unknown-cause bug that an opus agent (researcher) has already attempted and could not resolve. Never the first choice, never in parallel with another deep-thinker, never for fan-out. One at a time.
+description: LAST RESORT, most expensive tier. Use only for a hard design decision or unknown-cause bug that researcher or the main session has already attempted and could not settle. Never the first choice, never in parallel with another deep-thinker, never for fan-out. One at a time.
 model: {{MODEL:deep-thinker}}
 tools: Read, Grep, Glob, Bash, WebFetch
+effort: high
+omitClaudeMd: true
 maxTurns: 50
 ---
 

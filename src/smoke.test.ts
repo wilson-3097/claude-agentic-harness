@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { AGENTS, SKILLS, addRouting, loadConfig, render, renderSkill } from "./install";
+import { AGENTS, SKILLS, loadConfig, render, renderSkill } from "./install";
 import { clampPasses, plan, size, type BudgetFile } from "./budget";
 import { score, harvest } from "./eval";
 
@@ -46,14 +46,10 @@ assert.equal(fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md")
 run("--preset", "budget", "--force");
 assert.equal(fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md"), "utf8"), skillText);
 assert.ok(fs.readdirSync(path.join(dir, "backups")).some((b) => b.startsWith("skills-")));
-// CLAUDE.md routing: appended once between markers, rest of file untouched, idempotent
-const md = path.join(dir, "CLAUDE.md");
-fs.writeFileSync(md, "# mine\nkeep me\n");
-run("--preset", "budget", "--claude-md");
-run("--preset", "budget", "--claude-md");
-const mdText = fs.readFileSync(md, "utf8");
-assert.ok(mdText.startsWith("# mine\nkeep me\n"));
-assert.equal(mdText.split("claude-agentic-harness:start").length - 1, 1);
+// routing: the installer owns rules/routing.md whole, never touches CLAUDE.md
+const routingSrc = fs.readFileSync(path.join(root, "snippets", "routing.md"), "utf8");
+assert.equal(fs.readFileSync(path.join(dir, "rules", "routing.md"), "utf8"), routingSrc);
+assert.ok(!fs.existsSync(path.join(dir, "CLAUDE.md")));
 // token governor: sizing from the PR, ladder, floors, hard stop, input validation
 const sz = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 } };
 const bf0: BudgetFile = { sizing: sz, stepEvery: 0, hardLimit: 0, order: ["lensImportant", "lens", "securityLens"],
@@ -140,7 +136,7 @@ const rv = render("code-reviewer", loadConfig({ preset: "standard" }), "/x");
 assert.match(rv, /regression and simplicity/);
 assert.match(rv, /second-opinion: <path>/);
 assert.match(rv, /^effort: medium$/m); // default effort lives in each agent's frontmatter; only the security lens and large critical files get a per-spawn effort: high
-assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "CLAUDE-routing.md"), "utf8"), /Critique or improve a system/);
+assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "routing.md"), "utf8"), /Critique or improve a system/);
 console.log("quality lens and routing ok");
 
 // hardening from the expert critique round
@@ -163,10 +159,6 @@ const budgetFile0 = path.join(home, ".claude", "review-reports", "budget.json");
 const before = fs.readFileSync(budgetFile0, "utf8");
 execFileSync("node", [path.join(__dirname, "install.js"), "--project", "--preset", "max", "--force"], { cwd: proj, env: { ...process.env, HOME: home }, encoding: "utf8" });
 assert.equal(fs.readFileSync(budgetFile0, "utf8"), before);
-const bad = path.join(dir, "BAD.md");
-fs.writeFileSync(bad, "keep\n<!-- claude-agentic-harness:start -->\nhalf a block\nuser line\n");
-assert.throws(() => addRouting(bad), /markers are damaged/);
-assert.ok(fs.readFileSync(bad, "utf8").includes("user line"));
 // scorer needs the full path and a line; retro prunes duplicates once and reads both verdict shapes
 assert.deepEqual(score([{ id: "B3", path: "src/billing.py", line: 2 }, { id: "B4", path: "src/billing.py", line: 5 }], [{ path: "src/billing.py" }, { path: "other/billing.py:2" }]).matched, []);
 assert.equal(score([{ id: "B1", path: "src/auth.py", line: 6 }], [{ path: "/repo/src/auth.py:7" }], 9000).tokensPerMatch, 9000);
@@ -202,28 +194,11 @@ assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, 
 execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--min-recall", "1"], { stdio: "pipe" });
 const rt = fs.mkdtempSync(path.join(os.tmpdir(), "rt-"));
 execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt], { stdio: "pipe" });
-assert.match(fs.readFileSync(path.join(rt, "CLAUDE.md"), "utf8"), /claude-agentic-harness:start/, "routing is installed by default");
+assert.ok(fs.existsSync(path.join(rt, "rules", "routing.md")), "routing is installed by default");
+assert.ok(!fs.existsSync(path.join(rt, "CLAUDE.md")), "CLAUDE.md is never created");
 const rt2 = fs.mkdtempSync(path.join(os.tmpdir(), "rt-"));
-execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt2, "--no-claude-md"], { stdio: "pipe" });
-assert.ok(!fs.existsSync(path.join(rt2, "CLAUDE.md")), "--no-claude-md opts out");
-// J1/J3: a hand-written routing section is left alone; a duplicated marker is refused without losing text
-const own = path.join(dir, "OWN.md");
-fs.writeFileSync(own, "## Agent routing\nmine\n");
-assert.match(addRouting(own), /left as is/);
-assert.equal(fs.readFileSync(own, "utf8"), "## Agent routing\nmine\n");
-const fenced = path.join(dir, "FENCED.md");
-fs.writeFileSync(fenced, "# mine\n```sh\n# Agent routing script\n```\n");
-assert.match(addRouting(fenced), /routing block added/); // a comment inside fenced code is not an own section
-const latin = path.join(dir, "LATIN.md");
-fs.writeFileSync(latin, Buffer.from("caf\xe9\n", "latin1"));
-assert.match(addRouting(latin), /not valid UTF-8/);
-assert.deepEqual(fs.readFileSync(latin), Buffer.from("caf\xe9\n", "latin1")); // J4-3: left byte-identical
-const dup = path.join(dir, "DUP.md");
-const S = "<!-- claude-agentic-harness:start -->", E = "<!-- claude-agentic-harness:end -->";
-fs.writeFileSync(dup, `text\n${S}\nm\n${S}\nq\n${E}\n`);
-assert.throws(() => addRouting(dup), /markers are damaged/);
-assert.ok(fs.readFileSync(dup, "utf8").includes("m\n"));
-// J7: a REFUTED verdict with no usable path is skipped (checked above: A4 is not in notBugs)
+execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt2, "--no-routing"], { stdio: "pipe" });
+assert.ok(!fs.existsSync(path.join(rt2, "rules")), "--no-routing opts out");
 // J5: a gate flag without a number fails
 assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--min-recall"], { stdio: "pipe" }), /Command failed/);
 console.log("eval set ok");
@@ -244,3 +219,44 @@ for (const a of AGENTS) assert.equal(fs.readFileSync(path.join(root, "plugin", "
 for (const s of SKILLS) assert.equal(fs.readFileSync(path.join(root, "plugin", "skills", s, "SKILL.md"), "utf8"), renderSkill(s, inh, "~/.claude"));
 assert.match(fs.readFileSync(path.join(root, "plugin", "agents", "scout.md"), "utf8"), /^model: inherit$/m);
 console.log("frontmatter, skill and plugin ok");
+
+// --check, local.json, one pass cap, summary validator, labels
+const localCfg = path.join(root, "local.json");
+const ck = fs.mkdtempSync(path.join(os.tmpdir(), "ck-"));
+const inst = (...x: string[]): string => execFileSync("node", [path.join(__dirname, "install.js"), "--target", ck, "--config", localCfg, ...x], { encoding: "utf8" });
+inst();
+assert.match(inst("--check"), /clean/); // exit 0
+fs.appendFileSync(path.join(ck, "agents", "scout.md"), "drift");
+fs.rmSync(path.join(ck, "rules", "routing.md"));
+let drift = "";
+try { inst("--check"); } catch (e) { drift = String((e as { stdout: unknown }).stdout); }
+assert.match(drift, /differs: .*scout\.md/); assert.match(drift, /missing: .*routing\.md/);
+const lc = loadConfig({ configFile: localCfg });
+assert.deepEqual([lc.models["review-judge"], lc.passes, lc.tokenBudget?.maxLimit], ["opus", 2, 1500000]);
+assert.ok(!/\b(3 passes|4th|or 4)\b/.test(render("code-reviewer", lc, "/x").split("---\n").slice(2).join("")), "no hardcoded pass cap");
+assert.match(render("code-reviewer", loadConfig({ preset: "max" }), "/x"), /At most 3 passes/); // from the placeholder
+assert.match(render("code-reviewer", lc, "/x"), /^description: .*pass count up to 3\./m);
+for (const a of ["scout", "deep-thinker", "security-auditor"] as const) assert.match(fm(a), /^omitClaudeMd: true$/m);
+for (const a of ["deep-thinker", "security-auditor"] as const) assert.match(fm(a), /^effort: high$/m);
+assert.ok(!/bulk renames/.test(fm("scout")), "scout cannot edit, so no renames");
+import { validate } from "./validate-summary";
+const goodSum = { pass: 1, verdict: "approve", filesTotal: 3, reported: 0, dropped: 0, findings: [], judge: null, fixed: [], tokens: { limit: 10, used: 5, tiers: { critical: 1 }, byRole: { lenses: 2 } } };
+assert.deepEqual(validate(goodSum), []);
+const badErrs = validate({ ...goodSum, verdict: "LGTM", fixed: 2, tokens: { limit: "10", used: 5 } });
+assert.equal(badErrs.length, 3);
+const vs = path.join(ck, "bad-summary.json");
+fs.writeFileSync(vs, JSON.stringify({ ...goodSum, fixed: 2 }));
+assert.throws(() => execFileSync("node", [path.join(ck, "review-reports", "validate-summary.cjs"), vs], { stdio: "pipe" }), /Command failed/);
+// labels: saved locally with an opaque run id, then summarised by review-precision
+const rr2 = path.join(ck, "review-reports"), runDir = path.join(rr2, "somerepo", "feat-x");
+fs.mkdirSync(path.join(runDir, "pass-1"), { recursive: true });
+fs.writeFileSync(path.join(runDir, "pass-1", "summary.json"), JSON.stringify({ ...goodSum, findings: [{ id: "R1-1", title: "t" }, { id: "R1-2", title: "u" }, { id: "R1-3", title: "v" }] }));
+fs.writeFileSync(path.join(runDir, "pass-1", "verdicts.json"), JSON.stringify([{ id: "R1-1", source: "verified", verdict: "CONFIRMED-BUG" }, { id: "R1-2", source: "verified", verdict: "REFUTED" }, { id: "R1-3", source: "verified", verdict: "CONFIRMED-BUG" }]));
+const fbc = (...x: string[]): string => execFileSync("node", [path.join(rr2, "feedback.cjs"), ...x], { encoding: "utf8" });
+fbc("label", "R1-1", "real"); fbc("label", "R1-2", "false-alarm"); fbc("label", "R1-3", "false-alarm"); fbc("label", "M1", "missed");
+assert.throws(() => fbc("label", "R9", "real"), /Command failed/);
+const labelsText = fs.readFileSync(path.join(rr2, "labels.jsonl"), "utf8");
+assert.ok(!/somerepo|feat-x/.test(labelsText), "labels name no repo or branch");
+assert.equal(labelsText.trim().split("\n").length, 4);
+assert.equal(execFileSync("node", [path.join(rr2, "review-precision.cjs")], { encoding: "utf8" }), "Verifier precision: 33% (1 of 3)\nJudge precision: 50% (1 of 2)\nMissed bugs: 1\n");
+console.log("check, validator and labels ok");

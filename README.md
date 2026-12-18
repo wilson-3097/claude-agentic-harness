@@ -3,7 +3,7 @@
 <p align="center">
 <img alt="plans" src="https://img.shields.io/badge/plans-Pro%20%7C%20Max%20%7C%20any-0f766e"/>
 <img alt="loop" src="https://img.shields.io/badge/loop-on%20for%20every%20plan-0f766e"/>
-<img alt="passes" src="https://img.shields.io/badge/loop%20cap-3%20passes%20(4%20if%20very%20large)-c0392b"/>
+<img alt="passes" src="https://img.shields.io/badge/loop%20cap-3%20passes-c0392b"/>
 <img alt="license" src="https://img.shields.io/badge/license-MIT-5a6f68"/>
 </p>
 
@@ -40,7 +40,7 @@ models.json           presets      ->  rendered into the files (standard, budget
 | Traditional way | This structure |
 |---|---|
 | One pasted prompt or one big `CLAUDE.md` does every role | One file per role. Each agent sets its own `model`, `tools`, `disallowedTools`, `maxTurns` and `effort` in frontmatter, so you tune or swap one role without touching the rest |
-| Review rules sit in always-loaded context | The `review-loop` skill loads only when you invoke it (`disable-model-invocation: true`); the four review agents set `omitClaudeMd`, so they do not load your `CLAUDE.md` |
+| Review rules sit in always-loaded context | The `review-loop` skill loads only when you invoke it (`disable-model-invocation: true`); the review agents, `scout`, `deep-thinker` and `security-auditor` set `omitClaudeMd`, so they do not load your `CLAUDE.md` |
 | Nothing stops the reviewer editing your code | Reviewers are read-only by file: scout, lens and verifier forbid `Write` and `Edit`, the judge forbids `Edit`. Only the `implementer` edits |
 | Copy and paste to share it, then drift | Plugin: two commands install agents and skill, one update path |
 | One model for everything | Presets in `models.json` are rendered into each file: `standard`, `budget`, `max`, `inherit` |
@@ -51,13 +51,13 @@ models.json           presets      ->  rendered into the files (standard, budget
 
 | | |
 |---|---|
-| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at 3 passes (4 on a very large change). Past that it asks you first. |
+| **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at the pass cap (3 at most). Past that it asks you first. |
 | **Findings checked twice** | A verifier tries to refute every finding (up to 24 per pass). A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
 | **Full coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
 | **Spend where it matters** | Cheap scouts read everything first. Budget follows how **critical** the files are, not how many there are. |
 | **Last fixes get checked too** | After the final fix, a report-only closing check re-reads exactly what changed, so a late fix cannot slip through. |
 | **Big changes stay checked** | Verifier and judge work in batches, so a 60-file change gets the same scrutiny as a 6-file one. |
-| **You stay in charge of length** | 3 passes, 4 on a very large change. Past that it stops and asks you. |
+| **You stay in charge of length** | Up to 3 passes. Past that it stops and asks you. |
 | **Your own eval set** | Every loop saves its verdicts as a scoring case in `~/.claude/review-reports/<repo>/evals/`. |
 | **Picks the agent for you** | A routing block in your `CLAUDE.md` sends each task to the right agent and model. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
@@ -120,10 +120,10 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 | `researcher` | brainstorm, plan, research, root-cause | opus |
 | `deep-thinker`, `security-auditor` | last resort for one hard call | opus (higher in `max`) |
 
-Not just reviews. The routing block (added by default at install) makes Claude size up **every request first** and hand it to the right agent and model, so you never have to say "use this agent":
+Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) makes Claude size up **every request first** and hand it to the right agent and model, so you never have to say "use this agent":
 
 ```bash
-node dist/install.js --no-claude-md   # the block is added by default; this skips it
+node dist/install.js --no-routing   # rules/routing.md is written by default; this skips it
 ```
 
 It covers whole workflows, not only single hand-offs. "Do all the security fixes" becomes: triage (opus), one implementer per independent fix in parallel (sonnet), an opus review of each sensitive fix by an agent that did not write it, then the review loop on the whole change. Routing is steering, not a guarantee. Skim what it picked at first.
@@ -181,7 +181,13 @@ node dist/install.js --preset standard
 
 Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents, commands and skills that differ are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
 
-The installer also adds the routing block to your `~/.claude/CLAUDE.md` (marked, safe to re-run; `--no-claude-md` skips it; left alone when CLAUDE.md already has its own Agent routing section). Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
+The installer owns `~/.claude/rules/routing.md` and rewrites it whole from `snippets/routing.md` (`--no-routing` skips it). It never edits your `CLAUDE.md`. Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
+
+**Keep your own settings in a file, and check for drift.** Put a full config (the shape of a `models.json` preset) in a file such as `local.json` and pass `--config local.json`. `--check` renders it in memory and compares it with what is installed (agents, commands, skill, `rules/routing.md`, review-reports scripts and `budget.json`): it prints the files that differ and exits 1 on drift, 0 when clean. `local.json` in this repo is the maintainer's live setup: the `max` preset with the judge on opus, 2 passes and a 1.5M token ceiling.
+
+```bash
+node dist/install.js --config local.json --check
+```
 
 Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch".
 
@@ -210,6 +216,8 @@ After a review, run:
 ```
 
 It prints an anonymous block (counts only: no file names, titles, code or repo names). Paste it into a [feedback issue](../../issues/new/choose) with three lines: real bugs, false alarms, missed bugs. That is the evidence that tunes the next version.
+
+It also asks you to label each finding (`real`, `false-alarm`, or a `missed` bug) and saves the labels to `~/.claude/review-reports/labels.jsonl` (opaque run id, finding id, stage, label, date; no code, file or repo names). `node ~/.claude/review-reports/review-precision.cjs` then prints verifier precision, judge precision and the missed count. Labels never leave your machine. Each pass's `summary.json` is also checked by `validate-summary.cjs` (verdict values, `fixed` as a list, numeric token fields).
 
 ## More
 

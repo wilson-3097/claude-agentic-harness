@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: LAST RESORT, most expensive tier. Use only for a single decisive security verdict or security-fix review that an opus agent (researcher) has already attempted and returned wrong, contradictory or low-confidence. Never the first choice, never in parallel with another security-auditor, never for fan-out, hunting sweeps or routine verification — those go to researcher (opus). One at a time.
+description: LAST RESORT, expensive tier, runs on the deepest model (fable). Use only for a single decisive security verdict or security-fix review that an opus agent (researcher) has already attempted and returned wrong, contradictory or low-confidence, or that is disputed. Never the first choice, never in parallel with another security-auditor, never for fan-out, hunting sweeps or routine verification: those go to researcher (opus). One at a time.
 model: inherit
 tools: Read, Grep, Glob, Bash
 effort: high

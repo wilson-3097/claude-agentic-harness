@@ -3,6 +3,7 @@ name: scout
 description: Mechanical, low-judgment work such as grep and file search, listing, polling CI status and summarising logs. Read-only: it cannot edit files, so renames and other edits go to implementer. Cheapest and fastest tier.
 model: {{MODEL:scout}}
 tools: Read, Grep, Glob, Bash
+effort: low
 omitClaudeMd: true
 maxTurns: 25
 ---

@@ -3,6 +3,7 @@ name: review-scout
 description: Light first pass for the code-reviewer agent. Reads the diff of every file it is given once and tags risk. Not for direct use.
 model: inherit
 tools: Read, Grep, Glob, Bash
+effort: low
 omitClaudeMd: true
 disallowedTools: Write, Edit
 maxTurns: 30

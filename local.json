@@ -10,7 +10,7 @@
     "implementer": "sonnet",
     "scout": "haiku",
     "deep-thinker": "fable",
-    "security-auditor": "claude-mythos-5-2"
+    "security-auditor": "fable"
   },
   "securityLensModel": "opus",
   "securityEscalationAgent": "security-auditor",

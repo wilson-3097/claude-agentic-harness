@@ -47,10 +47,10 @@ const below = (m: string): string | null => {
   return r && r > 1 ? NAME[Math.min(r - 1, 3)] ?? null : null;
 };
 
-/** The loop runs 3 passes, 4 for a very large change; more only with the user's confirmation. Anything unusable counts as 1. */
+/** The loop runs at most 3 passes. Anything unusable counts as 1. */
 export const clampPasses = (p: unknown): number => {
   const n = Math.round(Number(p));
-  return Number.isFinite(n) ? Math.min(4, Math.max(1, n)) : 1;
+  return Number.isFinite(n) ? Math.min(3, Math.max(1, n)) : 1;
 };
 
 export interface SizeInput { critical: number; important: number; routine: number; complexity?: "low" | "normal" | "high"; passes?: number }

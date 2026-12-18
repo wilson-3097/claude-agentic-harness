@@ -50,6 +50,12 @@ assert.ok(fs.readdirSync(path.join(dir, "backups")).some((b) => b.startsWith("sk
 const routingSrc = fs.readFileSync(path.join(root, "snippets", "routing.md"), "utf8");
 assert.equal(fs.readFileSync(path.join(dir, "rules", "routing.md"), "utf8"), routingSrc);
 assert.ok(!fs.existsSync(path.join(dir, "CLAUDE.md")));
+fs.writeFileSync(path.join(dir, "rules", "routing.md"), "mine"); fs.writeFileSync(path.join(dir, "CLAUDE.md"), "<!-- claude-agentic-harness:start -->");
+assert.match(run("--preset", "budget"), /warning: .*old claude-agentic-harness/); // marker warned about, file untouched
+assert.equal(fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"), "<!-- claude-agentic-harness:start -->");
+assert.equal(fs.readFileSync(path.join(dir, "rules", "routing.md"), "utf8"), routingSrc);
+assert.ok(fs.readdirSync(path.join(dir, "backups")).some((b) => b.startsWith("rules-") && fs.readFileSync(path.join(dir, "backups", b, "routing.md"), "utf8") === "mine"));
+fs.rmSync(path.join(dir, "CLAUDE.md"));
 // token governor: sizing from the PR, ladder, floors, hard stop, input validation
 const sz = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 } };
 const bf0: BudgetFile = { sizing: sz, stepEvery: 0, hardLimit: 0, order: ["lensImportant", "lens", "securityLens"],
@@ -63,10 +69,10 @@ assert.equal(size({ critical: 0, important: 0, routine: 200 }, bf0).hardLimit, 5
 assert.ok(size({ critical: 6, important: 14, routine: 25, complexity: "high" }, bf0).hardLimit > big.hardLimit);
 assert.ok(size({ critical: 6, important: 14, routine: 25, passes: 3 }, bf0).hardLimit > big.hardLimit); // loop adds budget
 assert.equal(size({ critical: 0, important: 0, routine: 0 }, bf0).hardLimit, 100000); // never below base
-// the budget counts up to 4 passes; unusable input counts as 1, never NaN
-assert.equal(size({ critical: 3, important: 0, routine: 0, passes: 9 }, bf0).hardLimit, size({ critical: 3, important: 0, routine: 0, passes: 4 }, bf0).hardLimit);
+// the budget counts up to 3 passes; unusable input counts as 1, never NaN
+assert.equal(size({ critical: 3, important: 0, routine: 0, passes: 9 }, bf0).hardLimit, size({ critical: 3, important: 0, routine: 0, passes: 3 }, bf0).hardLimit);
 assert.equal(size({ critical: 3, important: 0, routine: 0, passes: Number.NaN }, bf0).hardLimit, 235000);
-assert.equal(clampPasses("x"), 1); assert.equal(clampPasses(7), 4); assert.equal(clampPasses(0), 1);
+assert.equal(clampPasses("x"), 1); assert.equal(clampPasses(7), 3); assert.equal(clampPasses(0), 1);
 const multi = size({ critical: 6, important: 14, routine: 25, passes: 2 }, bf0);
 const half = multi.hardLimit / 2; // the first half of the budget is spent at full strength
 assert.equal(plan(half, multi).downgrades.length, 0);
@@ -258,5 +264,7 @@ assert.throws(() => fbc("label", "R9", "real"), /Command failed/);
 const labelsText = fs.readFileSync(path.join(rr2, "labels.jsonl"), "utf8");
 assert.ok(!/somerepo|feat-x/.test(labelsText), "labels name no repo or branch");
 assert.equal(labelsText.trim().split("\n").length, 4);
+fbc("label", "R1-1", "false-alarm"); fbc("label", "R1-1", "real"); // relabelling counts once
 assert.equal(execFileSync("node", [path.join(rr2, "review-precision.cjs")], { encoding: "utf8" }), "Verifier precision: 33% (1 of 3)\nJudge precision: 50% (1 of 2)\nMissed bugs: 1\n");
+assert.equal(validate({ ...goodSum, findings: [{ title: "x" }] }).length, 1);
 console.log("check, validator and labels ok");

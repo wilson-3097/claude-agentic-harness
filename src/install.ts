@@ -141,6 +141,7 @@ function main(): void {
     else if (k === "--check") check = true;
     else if (k === "--routing") routing = true;
     else if (k === "--no-routing") routing = false;
+    else if (k === "--claude-md" || k === "--no-claude-md") { console.log(`${k} was renamed to ${k.replace("claude-md", "routing")}`); process.exit(1); }
     else { console.log(`usage: node dist/install.js [--preset standard|max|budget|inherit] [--config file.json] [--set agent=model]... [--passes N] [--lessons-cap N] [--token-limit N] [--token-scale X] [--project | --target DIR] [--routing | --no-routing] [--check | --dry-run] [--force]`); process.exit(k === "-h" || k === "--help" ? 0 : 1); }
   }
   if (project) target = path.join(process.cwd(), ".claude");
@@ -152,7 +153,10 @@ function main(): void {
   const display = reportsBase === path.join(os.homedir(), ".claude") ? "~/.claude" : reportsBase;
   const files = managedFiles(cfg, { target, reportsBase, display, project, routing: routing ?? !project });
   const differs = (f: Managed): boolean => !fs.existsSync(f.dst) || !fs.readFileSync(f.dst).equals(f.data);
+  const oldMarker = ((): boolean => { try { return /claude-agentic-harness:(start|end)/.test(fs.readFileSync(path.join(target, "CLAUDE.md"), "utf8")); } catch { return false; } })();
+  const markerWarn = `warning: ${path.join(target, "CLAUDE.md")} still has an old claude-agentic-harness:start/end block. Routing now lives in rules/routing.md; remove that block by hand (the installer never edits CLAUDE.md).`;
   if (check) {
+    if (oldMarker) console.log(markerWarn);
     const drift = files.filter(differs);
     for (const f of drift) console.log(`${fs.existsSync(f.dst) ? "differs" : "missing"}: ${f.dst}`);
     console.log(drift.length ? `drift: ${drift.length} of ${files.length} managed file(s) differ from the config` : `clean: ${files.length} managed file(s) match the config`);
@@ -175,9 +179,16 @@ function main(): void {
     for (const f of clashes) fs.copyFileSync(f.dst, path.join(b, path.basename(f.dst)));
     console.log(`\nbacked up ${clashes.length} existing file(s) to ${b}`);
   }
+  if (oldMarker) console.log(markerWarn);
   for (const f of changes) { fs.mkdirSync(path.dirname(f.dst), { recursive: true }); fs.writeFileSync(f.dst, f.data); }
   for (const f of files.filter((x) => x.mode !== "agent" && differs(x))) {
     const exists = fs.existsSync(f.dst);
+    if (f.mode === "own" && exists && path.basename(f.dst) === "routing.md") { // user-editable: back up before the overwrite
+      const bak = path.join(target, "backups", `rules-${stamp}`, "routing.md");
+      fs.mkdirSync(path.dirname(bak), { recursive: true });
+      fs.copyFileSync(f.dst, bak);
+      console.log(`backed up your routing.md to ${bak}`);
+    }
     if (f.mode === "keep" && exists) {
       if (!force) { console.log(`kept your existing ${path.relative(target, f.dst)} (use --force to replace it; it is backed up first)`); continue; }
       const keep = path.join(target, "backups", `${path.relative(target, f.dst).split(path.sep)[0]}-${stamp}`, path.relative(target, f.dst));

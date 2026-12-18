@@ -176,7 +176,7 @@ node dist/install.js --preset standard
 |---|---|---|---|
 | Pro | `budget` | sonnet, haiku | 2 passes, smaller budgets |
 | Max | `standard` | opus, sonnet, haiku | 2 passes |
-| Max with top-tier access | `max` | adds fable and a mythos-class judge | 3 passes |
+| Max with top-tier access | `max` | adds fable; security-auditor names mythos (needs Cyber Verification Program access) | 3 passes |
 | Unsure, or one model | `inherit` | whatever your session uses | 2 passes |
 
 Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents, commands and skills that differ are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.

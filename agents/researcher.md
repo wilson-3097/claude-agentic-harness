@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Default tier for work that needs judgment — writing plans and specs, researching, exploring unfamiliar code, reviewing code, judging other agents' output, design and architecture trade-offs, root-causing bugs, and security or authorization hunting, verification and review.
+description: Use when delegating work that needs judgment (parallel, noisy reads, fresh-context review) — writing plans and specs, researching, exploring unfamiliar code, reviewing code, judging other agents' output, design and architecture trade-offs, root-causing bugs, and security or authorization hunting, verification and review.
 model: {{MODEL:researcher}}
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 effort: high

@@ -7,7 +7,7 @@ This file is written for Claude Code. If a user gave you this repo's link and as
    - `standard`: opus, sonnet, haiku. Two-pass loop.
    - `budget`: sonnet and haiku only. Two-pass loop, smaller budgets.
    - `inherit`: every agent uses the session's model. Best when they have one model or do not know. Two-pass loop.
-   - `max`: also needs `fable` and a mythos-class model (the preset still names `claude-mythos-5-2`; override with `--set` if your account lacks it); three-pass loop.
+   - `max`: also needs `fable`; the preset names `claude-mythos-5-2` for security-auditor, which needs Cyber Verification Program access (override with `--set` if your account lacks it); three-pass loop.
 3. **Get the code** into a fresh folder outside any project (for example `~/claude-agentic-harness`): `git clone <link> <folder>`. If the folder exists, ask before touching it.
 4. **Build:** `cd <folder> && npm install && npm run build`.
 5. **Preview first:** `node dist/install.js --preset <choice> --dry-run`. Show the user the agent-to-model list.

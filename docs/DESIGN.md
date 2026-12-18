@@ -19,7 +19,7 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 | **implementer** | Builds a well-specified task and runs the repo's tests and linters | sonnet |
 | **scout** | Mechanical work: grep, listing, log summaries | haiku |
 | **deep-thinker** | Last resort for a hard design call | opus (`fable` in `max`) |
-| **security-auditor** | Last resort for one decisive security verdict | opus (mythos-class in `max`) |
+| **security-auditor** | Last resort for one decisive security verdict | fable in `local.json`; the `max` preset names mythos (needs Cyber Verification Program access) |
 
 ## The loop, and why you can trust it
 

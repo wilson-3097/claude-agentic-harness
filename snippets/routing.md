@@ -2,6 +2,7 @@
 # Routing: inline first, delegate on purpose
 
 Default: do the work inline in the main session. If I name an agent or model, use that.
+Escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met; inline-first never overrides them.
 Delegate ONLY for: parallel independent work, noisy reads that would flood the context, fresh-context review, or a well-scoped task a cheaper model can do. A subagent does not give a better answer by itself.
 
 Effort: the main session runs at `medium`. Use `/effort high`, `xhigh` or `ultrathink` for subtle bugs and hard design. `max` only for hard unattended problems.
@@ -11,7 +12,7 @@ Effort: the main session runs at `medium`. Use `/effort high`, `xhigh` or `ultra
 | Lookup, quick question, small or multi-step edit, ordinary bug or feature | inline | main |
 | Find files, grep, list, poll CI, summarise logs | `scout` | haiku |
 | Well-scoped edit with a clear spec: add a flag, bulk rename, apply a known fix, tests, PR text | one `implementer`, then check the diff yourself | sonnet |
-| Root cause of an unknown bug, plans and specs, unfamiliar code, security hunting, judging other agents' output | `researcher` | opus |
+| Root cause in a large or unfamiliar codebase where the search would flood the context, plans and specs, security hunting, judging other agents' output | `researcher` | opus |
 | PR or branch review | `code-reviewer` only (it runs its own scouts, lenses, verifier, judge, implementer); `/review-loop` for the full loop | mixed |
 | Critique or improve a system, plan or harness | 2-3 `researcher` critics with different lenses -> `implementer` fixes -> critics again; stop at no blocker, max 3 rounds | mixed |
 | Hard design call or bug that `researcher` or the main session could not settle; a higher-model judge (one fresh `deep-thinker` per judging step) | `deep-thinker` | fable |

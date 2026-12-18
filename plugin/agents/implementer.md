@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implementing a well-specified development task, writing tests, refactors, bulk renames and other edits, fixing review comments and drafting PR descriptions. The default tier for building. Development work; up to 10 implementers may run in parallel.
+description: Implementing a well-specified development task, writing tests, refactors, bulk renames and other edits, fixing review comments and drafting PR descriptions. Use when delegating a scoped task to a cheaper model. Development work; up to 10 implementers may run in parallel.
 model: inherit
 tools: Read, Grep, Glob, Bash, Edit, Write
 effort: medium

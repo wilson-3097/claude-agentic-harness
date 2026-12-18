@@ -3,6 +3,7 @@
 import fs from "node:fs";
 
 export const VERDICTS = ["approve", "changes needed", "needs human review"];
+export const RISK_TIERS = ["low", "medium", "high"];
 const isNum = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -10,6 +11,7 @@ export function validate(s: unknown): string[] {
   if (!isObj(s)) return ["summary.json is not a JSON object"];
   const errs: string[] = [];
   if (!VERDICTS.includes(s.verdict as string)) errs.push(`verdict must be one of: ${VERDICTS.join(", ")}`);
+  if (s.riskTier !== undefined && !RISK_TIERS.includes(s.riskTier as string)) errs.push(`riskTier must be one of: ${RISK_TIERS.join(", ")}`);
   if (!Array.isArray(s.fixed) || !s.fixed.every((x) => typeof x === "string")) errs.push("fixed must be a list of finding ids");
   if (!Array.isArray(s.findings)) errs.push("findings must be a list");
   else if (!s.findings.every((f) => isObj(f) && typeof f.id === "string" && f.id !== "")) errs.push("every finding needs a non-empty string id");

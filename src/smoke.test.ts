@@ -267,4 +267,6 @@ assert.equal(labelsText.trim().split("\n").length, 4);
 fbc("label", "R1-1", "false-alarm"); fbc("label", "R1-1", "real"); // relabelling counts once
 assert.equal(execFileSync("node", [path.join(rr2, "review-precision.cjs")], { encoding: "utf8" }), "Verifier precision: 33% (1 of 3)\nJudge precision: 50% (1 of 2)\nMissed bugs: 1\n");
 assert.equal(validate({ ...goodSum, findings: [{ title: "x" }] }).length, 1);
+assert.deepEqual(validate({ ...goodSum, riskTier: "high" }), []);
+assert.equal(validate({ ...goodSum, riskTier: "huge" }).length, 1);
 console.log("check, validator and labels ok");

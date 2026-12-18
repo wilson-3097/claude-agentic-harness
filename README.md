@@ -59,7 +59,7 @@ models.json           presets      ->  rendered into the files (standard, budget
 | **Big changes stay checked** | Verifier and judge work in batches, so a 60-file change gets the same scrutiny as a 6-file one. |
 | **You stay in charge of length** | Up to 3 passes. Past that it stops and asks you. |
 | **Your own eval set** | Every loop saves its verdicts as a scoring case in `~/.claude/review-reports/<repo>/evals/`. |
-| **Picks the agent for you** | A routing block in your `CLAUDE.md` sends each task to the right agent and model. |
+| **Picks the agent for you** | The installer-owned `~/.claude/rules/routing.md` (from `snippets/routing.md`) sends each task to the right agent and model. |
 | **It learns** | Each run can write lessons for your repo. The next review reads them. You decide what becomes a permanent rule. |
 | **Safe by default** | The review itself never pushes, posts, commits or touches your branch, and its reviewers are read-only (`disallowedTools: Write, Edit`); only the implementer edits. PR fixes come back as a patch. On a local branch the fix step writes **uncommitted changes** to your working tree (skipped for files you edited meanwhile), which you can discard. Reports stay on your machine. |
 

@@ -21,7 +21,7 @@ judgment work to `researcher` (also `opus`) saves context, not money.
 
 Rules:
 - Escalate one tier only after a wrong or low-confidence result; never retry the same tier. Say in one line why the lower tier was not enough.
-- `deep-thinker` and `security-auditor` run one at a time, never in a fan-out. `mythos` is reachable only through `security-auditor`. When I ask for a higher model as a judge, use one fresh `security-auditor` per judging step.
+- `deep-thinker` and `security-auditor` run one at a time, never in a fan-out. `mythos` is reachable only through `security-auditor`. When I ask for a higher model as a judge, use one fresh `deep-thinker` per judging step; `security-auditor` only for security verdicts.
 - Security-sensitive code (shield rules, auth, tenancy) is written by `implementer` and reviewed by `researcher`.
 - Caps per task type and phase: development up to 10 subagents, security audit 10-15; `code-reviewer` sets its own fan-out. At most 10 run at once; queue the rest.
 - Never call `review-scout`, `review-lens`, `review-verifier` or `review-judge` directly.

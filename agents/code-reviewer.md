@@ -3,7 +3,7 @@ name: code-reviewer
 description: Thorough review of a GitHub PR or the local branch diff, for large or risky changes. Every changed file ends with a status, depth follows criticality, every finding is verified or reported as not verified, and checks are run when allowed. Give it a PR number or URL, or nothing for the local diff. It never posts, pushes or touches your branch. Default is {{PASSES_WORDS}}; ask for "a single review" or a pass count up to {{PASSES_MAX}}. Every pass writes a numbered report.
 model: {{MODEL:code-reviewer}}
 tools: Agent, Bash, Read, Grep, Glob, Write
-effort: medium
+effort: high
 maxTurns: 150
 ---
 

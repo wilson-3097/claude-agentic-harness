@@ -120,7 +120,7 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 | `researcher` | brainstorm, plan, research, root-cause | opus |
 | `deep-thinker`, `security-auditor` | last resort for one hard call | opus (`max`: fable; see below) |
 
-Effort is set per agent in its frontmatter: `low` for `scout` and `review-scout`; `medium` for `code-reviewer`, `implementer` and `review-lens`; `high` for `researcher`, `deep-thinker`, `security-auditor`, `review-verifier` and `review-judge`. `security-auditor` runs on fable unless you have Mythos access: the `max` preset names `mythos`, which needs Cyber Verification Program access.
+Effort is set per agent in its frontmatter: `low` for `scout` and `review-scout`; `medium` for `implementer` and `review-lens`; `high` for `code-reviewer`, `researcher`, `deep-thinker`, `security-auditor`, `review-verifier` and `review-judge`. `security-auditor` runs on fable unless you have Mythos access: the `max` preset names `mythos`, which needs Cyber Verification Program access.
 
 Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) is inline first: Claude does the work itself and delegates only for parallel independent work, noisy reads that would flood the context, a fresh-context review, or a well-scoped task a cheaper model can do. When a check or result fails it escalates one tier, never up front. The escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met. If you name an agent, it uses that one:
 

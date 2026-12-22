@@ -141,7 +141,7 @@ console.log("lessons cap ok");
 const rv = render("code-reviewer", loadConfig({ preset: "standard" }), "/x");
 assert.match(rv, /regression and simplicity/);
 assert.match(rv, /second-opinion: <path>/);
-assert.match(rv, /^effort: medium$/m); // default effort lives in each agent's frontmatter; only the security lens and large critical files get a per-spawn effort: high
+assert.match(rv, /^effort: high$/m); // default effort lives in each agent's frontmatter; only the security lens and large critical files get a per-spawn effort: high
 assert.match(fs.readFileSync(path.join(__dirname, "..", "snippets", "routing.md"), "utf8"), /Critique or improve a system/);
 console.log("quality lens and routing ok");
 

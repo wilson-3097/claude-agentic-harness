@@ -44,12 +44,13 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   if (lessonsCap !== undefined) cfg.lessonsCap = Number(lessonsCap);
   cfg.lessonsCap ??= 30;
   if (!Number.isInteger(cfg.lessonsCap) || cfg.lessonsCap < 5 || cfg.lessonsCap > 500) throw new Error("--lessons-cap must be a whole number from 5 to 500");
-  const tb: Sizing = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, complexity: { low: 0.8, normal: 1, high: 1.3 }, ...cfg.tokenBudget };
+  const tb: Sizing = { base: 100000, perCritical: 45000, perImportant: 20000, perRoutine: 2000, maxLimit: 1500000, steps: 4, loopFactor: 0.6, gateShare: 0.45, gateShareSingle: 0.3, complexity: { low: 0.8, normal: 1, high: 1.3 }, ...cfg.tokenBudget };
   tb.complexity = { low: 0.8, normal: 1, high: 1.3, ...cfg.tokenBudget?.complexity };
   const k = tokenScale === undefined ? 1 : Number(tokenScale);
   if (tokenLimit !== undefined) tb.maxLimit = Number(tokenLimit);
   if (!Number.isFinite(k) || k <= 0 || !Number.isFinite(tb.maxLimit) || tb.maxLimit < 0) throw new Error("--token-scale must be > 0 and --token-limit >= 0");
   for (const f of ["base", "perCritical", "perImportant", "perRoutine"] as const) tb[f] = Math.round(tb[f] * k);
+  for (const f of ["gateShare", "gateShareSingle"] as const) { const v = tb[f] as unknown; if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v >= 1) throw new Error(`tokenBudget.${f} must be a number from 0 to below 1`); }
   cfg.tokenBudget = tb;
   if (!Number.isInteger(cfg.passes) || cfg.passes < 1 || cfg.passes > MAX_PASSES) throw new Error(`passes must be a whole number from 1 to ${MAX_PASSES}: the loop runs at most ${MAX_PASSES} passes`);
   const old = cfg as unknown as { judgeAgent?: string }; // a base-shape config names its judge by judgeAgent

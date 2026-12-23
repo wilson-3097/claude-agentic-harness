@@ -68,7 +68,8 @@ You should not have to watch the meter, and a docs tweak should not cost the sam
 | 200-file rename, all routine | 500k |
 | 45 files: 6 critical, 14 important, 25 routine | 700k |
 
-- **Steps:** the first half of the budget is spent at full strength; the second half is split into 4 steps. Each step used drops one lens role one tier, in this order: lenses on important files, lenses on critical files, then the security lens. **Only breadth is downgraded.** The verifier and judge are a small share of the tokens (a few percent in a real run) and they are the accuracy gate, so they keep their models.
+- **Steps:** the first half of the budget is spent at full strength; the second half is split into 4 steps. Each step used drops one lens role one tier, in this order: lenses on important files, lenses on critical files, then the security lens. **Only breadth is downgraded.** The verifier and judge are the accuracy gate, so they keep their models.
+- **Gate share:** in real loops on large branches the verifier, judge and fixer used 40 to 50% of the tokens, and two runs that spent their whole budget on lenses ended with confirmed bugs and no fix. So each pass keeps a share of its budget for them (`gateShare` 0.45 in a loop, `gateShareSingle` 0.3 in a single review, whose gate is the verifier alone). Breadth, meaning scouts and lenses reading files nobody has read yet, stops at the rest; a lens that re-reviews a fix and the closing check count as gate. Unread files are listed as `needs-human` and the next pass, which brings its own share, reads them first. At the hard limit the pass still finishes the gate for what it already raised, up to a quarter over the limit (`gateLeft`), then stops. In the high tier a critical file counts as read only when both the security and the correctness lens have read it.
 - **Priority:** critical files are reviewed first. When the budget runs out, routine and important files stay unread before any critical file does, and the report lists what is unread.
 - **Floors:** the security lens and the lenses on critical files never go below sonnet; lenses on important files never below haiku; scouts are always haiku; `inherit` models are left alone because their tier is unknown.
 - **Visible:** every sizing decision and every downgrade is written into the report.
@@ -84,7 +85,7 @@ node dist/install.js --token-scale 0.5         # halve every number
 node dist/install.js --token-limit 800000      # your own ceiling for the first pass; extra passes get 60% more each (0 = none)
 ```
 
-How it works: every subagent result reports its tokens; the reviewer keeps a running total, calls `budget.cjs size ...` once after the scan, then `budget.cjs <total>` before each phase and passes the returned models to the next spawns. It is plain TypeScript with no model calls; only the script decides.
+How it works: every subagent result reports its tokens; the reviewer records each one as a row (`label`, `breadth` or `gate`, tokens), calls `budget.cjs size ...` once after the scan, then `budget.cjs check <rows file>` before each phase and passes the returned models to the next spawns. It is plain TypeScript with no model calls; only the script decides.
 
 **Verified:** unit tests for sizing, tiers, ceiling, ladder, floors and hard stop; a real run on a demo repo that sized itself to exactly `100k + 3 x 45k + 1 x 2k = 237k` and used 85k; an earlier run with a tiny step that showed real model swaps in the transcripts. A 66-file change has since run with no hard stop; later loops showed one to two model downgrades.
 
@@ -113,7 +114,7 @@ The review design follows [*Designing an AI code review agent*](https://www.pune
 | 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
 | 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
 
-Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Past 3000 lines or 60 files the reviewer asks you to narrow or confirm. `eval.js` scores recall, precision and tokens per matched bug for any case you add, with gate flags (`--min-recall`, `--max-false-alarms`) for CI.
+Beyond the blog: a judge, a fix step, a re-review, lessons, and the token governor. Past 3000 lines or 60 files the reviewer asks you to narrow or confirm; the review loop confirms it for you, and the token budget then decides how many files each pass reads in depth. `eval.js` scores recall, precision and tokens per matched bug for any case you add, with gate flags (`--min-recall`, `--max-false-alarms`) for CI.
 
 ## How accurate is it?
 

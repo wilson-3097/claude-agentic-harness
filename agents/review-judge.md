@@ -15,7 +15,7 @@ You get a claims file: one entry per claim (`path:line` and one sentence). You a
 
 **For each claim**, try to refute it first: open the code and its callers, find the failing input, check whether it is reachable, whether a caller, test or type already rules it out, whether this change introduced it or it was already there (`git -C "$REPO" show <base>:<path>`). Then give one verdict:
 
-- `CONFIRMED-BUG`: introduced or left broken by this diff, with a traced failing scenario, a severity (blocker, should-fix, nit) and the smallest fix.
+- `CONFIRMED-BUG`: introduced or left broken by this diff, with a traced failing scenario, a severity (blocker, should-fix, nit) and the smallest fix. The fix keeps the decisions listed in your brief and the pattern that the repo's other files of the same kind follow (open two or three of them); a bug those files share is not a pattern. If no fix does both, start `fix` with `needs-decision:` and give the options.
 - `CONFIRMED-PREEXISTING`: real, but not caused by this diff. Listed, not fixed.
 - `REFUTED`: one line of `file:line` evidence.
 - `UNSURE`: name the exact fact that would settle it and who can check it.

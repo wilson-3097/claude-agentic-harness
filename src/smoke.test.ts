@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { AGENTS, SKILLS, loadConfig, render, renderSkill } from "./install";
-import { clampPasses, plan, size, type BudgetFile } from "./budget";
+import { breadthLimitOf, clampPasses, plan, readTokens, size, type BudgetFile } from "./budget";
 import { score, harvest } from "./eval";
 
 const root = path.join(__dirname, "..");
@@ -85,6 +85,27 @@ const capped1 = size({ critical: 90, important: 90, routine: 90, passes: 1 }, bf
 assert.equal(capped1, 1500000);
 assert.equal(size({ critical: 90, important: 90, routine: 90, passes: 3 }, bf0).hardLimit, 3300000); // 1.5M x (1 + 0.6 x 2)
 assert.equal(plan(multi.hardLimit, multi).state, "stopped");
+// a share of every pass is kept for verify, judge and fix: breadth (scouts, first-read lenses) stops at the rest
+const b1 = breadthLimitOf(multi, 1), b2 = breadthLimitOf(multi, 2); // multi is a 2-pass loop
+assert.equal(b2, Math.round(multi.hardLimit * 0.55)); // 45% kept back in a loop
+assert.equal(b1, Math.round((multi.hardLimit * 0.55) / 1.6)); // pass 1 has its own share of the loop budget
+assert.equal(breadthLimitOf(multi), b2); assert.equal(breadthLimitOf(multi, 9), b2); // default and overshoot: the last pass
+assert.deepEqual([plan(b1 - 1, multi, { breadthUsed: b1 - 1, pass: 1 }).breadth, plan(b1, multi, { breadthUsed: b1, pass: 1 }).breadth], ["ok", "stopped"]);
+assert.equal(plan(b1, multi, { breadthUsed: b1, pass: 1 }).state !== "stopped", true); // gate agents still run
+assert.equal(plan(b1 + 400000, multi, { breadthUsed: b1 - 50000, pass: 1 }).breadthLeft, 50000); // gate tokens never count as breadth
+assert.equal(plan(b1 + 400000, multi, { breadthUsed: b1, pass: 2 }).breadthLeft, b2 - b1); // the next pass brings its own share
+assert.deepEqual([plan(multi.hardLimit, multi, { breadthUsed: 0, pass: 2 }).breadth, plan(multi.hardLimit, multi, { breadthUsed: 0, pass: 2 }).breadthLeft], ["stopped", 0]);
+assert.equal(plan(5_000_000, { ...multi, hardLimit: 0 }).breadthLeft, -1); // no limit, nothing to stop
+assert.equal(breadthLimitOf(big), Math.round(big.hardLimit * 0.7)); // a single review keeps 30%: its gate is the verifier alone
+assert.equal(breadthLimitOf({ ...big, sizing: { ...sz, gateShareSingle: 0 } }), big.hardLimit); // 0 = keep nothing back
+assert.equal(breadthLimitOf({ hardLimit: 700000 }), 490000); // an older file with no sizing or pass count
+for (const bad of [1, -0.1, Number.NaN, "0.4"]) assert.throws(() => size({ critical: 1, important: 1, routine: 1 }, { ...bf0, sizing: { ...sz, gateShare: bad as number } }), /gateShare must be/);
+assert.deepEqual(readTokens("p1 scout A\tbreadth\t1000\np1 verifier\tgate\t500\n\n"), { used: 1500, breadthUsed: 1000 });
+assert.throws(() => readTokens("p1 lens\t1000\t1000\n"), /tokens row 1/); // the old three-column form is refused, not misread
+assert.deepEqual(readTokens("label\trole\ttokens\np1 lens\tbreadth\t7\n"), { used: 7, breadthUsed: 7 }); // a header row is skipped
+assert.throws(() => readTokens("p1 lens\tbreadth\t7\nlabel\trole\ttokens\n"), /tokens row 2/); // only on the first line
+assert.throws(() => readTokens("p1 scout\t355102\n"), /tokens row 1/); // a first row with a number is never taken for a header
+assert.deepEqual([plan(multi.hardLimit, multi).gateLeft, plan(Math.round(multi.hardLimit * 1.25), multi).gateLeft, plan(1, { ...multi, hardLimit: 0 }).gateLeft], [Math.round(multi.hardLimit * 0.25), 0, -1]); // the gate may finish up to a quarter past the limit
 assert.equal(plan(5000, { ...multi, stepEvery: 0, hardLimit: 0 }).state, "ok"); // 0 = off
 assert.equal(plan(500000, { ...multi, models: { lensImportant: "inherit", lens: "inherit", securityLens: "inherit" } }).downgrades.length, 0); // unknown stays put
 // installer: governor files, pass cap, reports location, tool allowlists
@@ -95,8 +116,15 @@ const runFile = path.join(dir, "run.json");
 const sized = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "6", "--important", "14", "--routine", "25", "--complexity", "normal", "--out", runFile], { encoding: "utf8" })) as { hardLimit: number };
 assert.equal(sized.hardLimit, 60000 + 6 * 28000 + 14 * 12000 + 25 * 1200); // budget preset: 426k, under its 600k ceiling
 assert.throws(() => execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "1", "--important", "1", "--routine", "1", "--out", "--passes", "2"], { stdio: "pipe" }), /--out needs a value/); // J4-9: a flag needs a value
-const live = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "300000", runFile], { encoding: "utf8" })) as { state: string; models: Record<string, string> };
+const live = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "300000", runFile], { encoding: "utf8" })) as { state: string; breadth: string; models: Record<string, string> };
 assert.equal(live.state, "degraded");
+assert.equal(live.breadth, "stopped"); // one total: all 300k count as breadth, past 70% of 426k
+const tsvFile = path.join(dir, "tokens.tsv");
+fs.writeFileSync(tsvFile, "p1 scouts\tbreadth\t100000\np1 lens A\tbreadth\t100000\np1 verifier\tgate\t100000\n");
+const chk = JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "check", tsvFile, runFile, "--pass", "1"], { encoding: "utf8" })) as { state: string; breadth: string; breadthLeft: number; used: number };
+assert.deepEqual([chk.used, chk.breadth, chk.breadthLeft], [300000, "ok", Math.round(426000 * 0.7) - 200000]); // the same 300k with the split: breadth goes on
+assert.equal((JSON.parse(execFileSync("node", [path.join(rrDir, "budget.cjs"), "check", path.join(dir, "none.tsv"), runFile], { encoding: "utf8" })) as { used: number }).used, 0); // no rows yet
+assert.throws(() => execFileSync("node", [path.join(rrDir, "budget.cjs"), "check"], { stdio: "pipe" }), /Command failed/);
 assert.equal(live.models.lens, "sonnet"); // critical-file lenses hold their floor
 assert.equal(live.models.lensImportant, "haiku"); // important-file lenses go first
 assert.throws(() => execFileSync("node", [path.join(rrDir, "budget.cjs"), "size", "--critical", "x"], { stdio: "pipe" }));

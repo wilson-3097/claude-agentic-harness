@@ -68,12 +68,16 @@ models.json           presets      ->  rendered into the files (standard, budget
 <img src="assets/loop.svg" alt="The review loop" width="100%"/>
 
 1. **Scan and size.** Haiku-class scouts read every file once and rank it critical, important or routine. The token budget is sized from that ranking.
-2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI). The depth follows a **risk tier**, recorded as `riskTier` in `summary.json`: `low` (docs, copy, formatting) runs at most the correctness lens and no judge; `medium` (everything else) runs the normal lenses and judges only the claims the verifier dropped or left open; `high` (auth, permissions, tenancy, migrations, secrets, payments, dependencies, CI or deploy, or unsure) runs every lens including security and judges every claim.
+2. **Review.** Specialist lenses (correctness, contracts, security, and regression and simplicity) take the riskiest files first, in parallel, with callers and tests. The last one checks that nothing existing breaks and flags duplicated, dead or unneeded code (DRY, KISS, YAGNI). The depth follows a **risk tier**, recorded as `riskTier` in `summary.json`: `low` (docs, copy, formatting) runs at most the correctness lens, and in a loop the judge rules on the verified findings; `medium` (everything else) runs the normal lenses and judges every claim; `high` (auth, permissions, tenancy, migrations, secrets, payments, dependencies, CI or deploy, or unsure) runs every lens including security and judges every claim.
 3. **Verify.** A verifier tries to knock down each finding against the real code.
 4. **Judge.** A fresh agent with no web access rules on each claim from the code alone, without seeing the verifier's reasoning.
 5. **Fix.** Only confirmed bugs are fixed. For a PR you get a `fix.patch` to apply. On your local branch the fix is left as uncommitted changes, and skipped for any file you edited meanwhile.
 6. **Re-check.** The next pass reviews only what the fix touched. Repeats up to the cap (2 by default), never more than 3.
 7. **Report.** One numbered report per pass in `~/.claude/review-reports/`, never inside your repo.
+
+The reviewer runs its helpers in the background, so it hands back several times. Each reply starts with its status: `REVIEW RUNNING` (still working: wait, and leave the tree alone), `REVIEW NEEDS ANSWER` or `REVIEW DONE`.
+
+**Per-repo profile (optional).** `~/.claude/review-reports/<repo>/profile.md` holds what every review of that repo must know and cannot work out: `## Checks` (the only commands it may run, or `none`), `## Never` (commands not to run, paths not to open), `## Baseline` (checks that already fail on the base branch), `## Decisions` (choices already made) and `## Facts`. It lives on your machine, never in the repo, and it can only narrow a review: it never allows running a PR's code, a commit or a push.
 
 Want a second reviewer? Ask for a second opinion and, if the Superpowers review or `/code-review` is installed, `/review-loop` runs it first and feeds its findings into the same verify-and-judge steps. It is opt-in because it costs a full extra review.
 
@@ -94,8 +98,9 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 <img src="assets/budget.svg" alt="Token budget" width="100%"/>
 
 - **Sized by criticality.** A one-file auth change gets more depth than fifty renamed imports.
-- **Step-down, not cut-off.** The first half of the budget is spent at full strength. After that, review lenses step down one model tier at a time. The **verifier and judge are never downgraded**: they are a small share of tokens and the accuracy gate.
-- **Hard limit.** At the ceiling it stops and lists what is unread.
+- **Step-down, not cut-off.** The first half of the budget is spent at full strength. After that, review lenses step down one model tier at a time. The **verifier and judge are never downgraded**: they are the accuracy gate.
+- **A share kept for the gate.** In a loop, scouts and first-read lenses may spend 55% of each pass's share (70% in a single review). The rest is kept so that every finding raised can still be verified, judged and fixed. Files left unread are listed, and the next pass reads them first.
+- **Hard limit.** At the ceiling it finishes the fixes for what it already found, starts nothing new and lists what is unread.
 - **You set the dial:**
 
 ```bash

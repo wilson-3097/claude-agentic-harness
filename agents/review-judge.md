@@ -18,7 +18,7 @@ You get a claims file: one entry per claim (`path:line` and one sentence). You a
 - `CONFIRMED-BUG`: introduced or left broken by this diff, with a traced failing scenario, a severity (blocker, should-fix, nit) and the smallest fix. The fix keeps the decisions listed in your brief and the pattern that the repo's other files of the same kind follow (open two or three of them); a bug those files share is not a pattern. If no fix does both, start `fix` with `needs-decision:` and give the options.
 - `CONFIRMED-PREEXISTING`: real, but not caused by this diff. Listed, not fixed.
 - `REFUTED`: one line of `file:line` evidence.
-- `UNSURE`: name the exact fact that would settle it and who can check it.
+- `UNSURE`: name the exact fact that would settle it and who can check it. Start `summary` with `runtime:` when it is a fact about the running system (a flag, a setting, a seed row, a link between records, a publish state, a role).
 
 A `nit` about duplicated, dead or unneeded code needs no failing scenario: when its evidence (both locations, or a search showing nothing uses the symbol) holds up, this diff added the code and removing or merging it changes no behaviour on any path that reaches either copy, it is `CONFIRMED-BUG` with severity `nit`. Check the callers first: a copy that still does needed work on its own path (an authorization, tenancy or validation check in a second handler) is not a duplicate, it is `REFUTED`.
 

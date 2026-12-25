@@ -29,5 +29,6 @@ Rules:
 - Run independent delegations in the background and in parallel. Never let two agents edit the same files at once.
 - Never break existing behaviour: check callers and tests of anything changed before saying done.
 - When I ask for the review loop in chat (not as `/review-loop`), read the `review-loop` skill file and follow it as if I had run it, with my target and pass cap (the default cap if I gave none).
+- A bug that turns up after a review passed the code (in a live test, from a person or another reviewer): record it with `eval.cjs escape`, as the code-reviewer's Lessons section shows, before you fix it.
 - A second opinion on a review (Superpowers review or `/code-review`) only when I ask.
 - Call the `advisor` tool, when available, before committing to an approach on long tasks and before declaring done.

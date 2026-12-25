@@ -22,6 +22,14 @@ node ~/.claude/review-reports/eval.cjs <case.json> <summary.json> --min-recall 1
 
 Re-review the same branch after a change to the harness, score the new `summary.json`, and a changed number is a real signal. The exit code is 1 when a gate fails. The truth is the judge's, not a human's: a regression check, not proof. Edit the case by hand when you know better.
 
+## Record a bug the review missed
+
+```bash
+node ~/.claude/review-reports/eval.cjs escape ~/.claude/review-reports/<repo> <branch-or-PR> "Check that a count shown to the user is not made from page rows" --match "count|total" --path src/list.js
+```
+
+It adds the bug to `<repo>/evals/<branch-or-PR>-escapes.json` and a `miss` lesson to `<repo>/lessons.md`, so the next review checks for it. `--match` is tested against finding titles, and against release gates, because some bugs only show in the running system. The regex decides whether the bug counts as found, so make it as narrow as the bug.
+
 ## Add a real case by hand
 
 1. Pick a past PR whose bugs were found later (a revert, a hotfix, a bug report that names the PR).

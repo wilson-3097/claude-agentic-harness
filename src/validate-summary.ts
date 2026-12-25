@@ -15,6 +15,10 @@ export function validate(s: unknown): string[] {
   if (!Array.isArray(s.fixed) || !s.fixed.every((x) => typeof x === "string")) errs.push("fixed must be a list of finding ids");
   if (!Array.isArray(s.findings)) errs.push("findings must be a list");
   else if (!s.findings.every((f) => isObj(f) && typeof f.id === "string" && f.id !== "")) errs.push("every finding needs a non-empty string id");
+  if (s.gates !== undefined) {
+    if (!Array.isArray(s.gates) || !s.gates.every((g) => isObj(g) && ["id", "fact", "check"].every((k) => typeof g[k] === "string" && g[k] !== ""))) errs.push("every gate needs an id, a fact and a check");
+    else if (s.gates.length && s.verdict === "approve") errs.push("verdict cannot be approve while release gates are open");
+  }
   for (const k of ["pass", "filesTotal", "reported", "dropped"]) if (!isNum(s[k])) errs.push(`${k} must be a number`);
   if (s.judge != null) {
     if (!isObj(s.judge)) errs.push("judge must be an object or null");

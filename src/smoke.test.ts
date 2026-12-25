@@ -6,7 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { AGENTS, SKILLS, loadConfig, render, renderSkill } from "./install";
 import { breadthLimitOf, clampPasses, plan, readTokens, size, type BudgetFile } from "./budget";
-import { score, harvest } from "./eval";
+import { score, harvest, escape } from "./eval";
 
 const root = path.join(__dirname, "..");
 const presets = Object.keys((JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: object }).presets);
@@ -235,6 +235,19 @@ execFileSync("node", [path.join(__dirname, "install.js"), "--target", rt2, "--no
 assert.ok(!fs.existsSync(path.join(rt2, "rules")), "--no-routing opts out");
 // J5: a gate flag without a number fails
 assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), hcFile, hsFile, "--min-recall"], { stdio: "pipe" }), /Command failed/);
+// a missed bug becomes a case and a lesson, and is found by title or by a release gate, not by line
+const er = fs.mkdtempSync(path.join(os.tmpdir(), "er-"));
+const ef = escape(er, "feat/x", "Check that a shown count is not made from page rows", { match: "count.*rows", path: "src/list.js:9", area: "api" });
+execFileSync("node", [path.join(rrDir, "eval.cjs"), "escape", er, "feat/x", "Check that the needed setting is on", "--match", "setting"], { stdio: "pipe" });
+const ec = JSON.parse(fs.readFileSync(ef, "utf8"));
+assert.equal(path.basename(ef), "feat-x-escapes.json");
+assert.deepEqual(ec.expected, [{ id: "E1", match: "count.*rows", path: "src/list.js", line: 9 }, { id: "E2", match: "setting" }]);
+assert.equal(fs.readFileSync(path.join(er, "lessons.md"), "utf8").match(/^- \[miss\] .* \| area=(api|any) \| hits=1 \| last=\d{4}-\d\d-\d\d \| ref=feat-x$/gm)?.length, 2);
+const es = score(ec.expected, [{ path: "src/list.js:80", title: "Count is made from rows" }], undefined, [], [{ fact: "The bulk edit setting is on" }]);
+assert.deepEqual([es.recall, es.precision, es.missed], [1, 1, []]);
+assert.deepEqual(score(ec.expected, [{ path: "src/other.js:9", title: "Count is made from rows" }]).missed, ["E1", "E2"]);
+assert.throws(() => escape(er, "x", "y", { match: "(" }));
+assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), "escape", er, "feat/x", "no pattern"], { stdio: "pipe" }), /Command failed/);
 console.log("eval set ok");
 
 // frontmatter: new fields survive the model rewrite; read-only roles cannot write; plugin payload and manifests match
@@ -297,4 +310,8 @@ assert.equal(execFileSync("node", [path.join(rr2, "review-precision.cjs")], { en
 assert.equal(validate({ ...goodSum, findings: [{ title: "x" }] }).length, 1);
 assert.deepEqual(validate({ ...goodSum, riskTier: "high" }), []);
 assert.equal(validate({ ...goodSum, riskTier: "huge" }).length, 1);
+const gate = { id: "G1", fact: "The setting is on", ifFalse: "refused", check: "Settings screen" };
+assert.match(validate({ ...goodSum, gates: [gate] }).join(), /cannot be approve/);
+assert.deepEqual(validate({ ...goodSum, verdict: "needs human review", gates: [gate] }), []);
+assert.equal(validate({ ...goodSum, gates: [{ id: "G1" }] }).length, 1);
 console.log("check, validator and labels ok");

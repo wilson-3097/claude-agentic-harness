@@ -21,6 +21,8 @@ You know the routine. Ask for a review. "Now verify that." "Now check the caller
 
 `/review-loop` is a skill (`skills/review-loop/SKILL.md`), and only you can start it.
 
+`/verify-checklist` is a skill (`skills/verify-checklist/SKILL.md`) that the model can invoke: it keeps one verification checklist per repo (feature, neighbouring features, release gates), with a result per item and the version it was seen on.
+
 The loop is on for **every plan**, Pro included. Plans get token ceilings and models that fit them (Pro: 600k for the first pass). The report always lists what was read and what was not.
 
 ## How it is organised
@@ -31,6 +33,7 @@ The harness follows Anthropic's own `.claude` layout: one file per agent, a skil
 this repo                              what gets installed (~/.claude, or .claude with --project)
 agents/<name>.md      10 agents    ->  agents/<name>.md        model, tools, turn limit, effort
 skills/review-loop/SKILL.md        ->  skills/review-loop/SKILL.md   loads only when you invoke it
+skills/verify-checklist/SKILL.md   ->  skills/verify-checklist/SKILL.md   one checklist per repo (feature, neighbours, gates), result and version seen per item; model can invoke it
 commands/review-feedback.md        ->  commands/review-feedback.md
 models.json           presets      ->  rendered into the files (standard, budget, max, inherit)
 .claude-plugin/marketplace.json    ->  (plugin route) plugin/ = agents/ + skills/ + .claude-plugin/plugin.json
@@ -42,7 +45,7 @@ models.json           presets      ->  rendered into the files (standard, budget
 | One pasted prompt or one big `CLAUDE.md` does every role | One file per role. Each agent sets its own `model`, `tools`, `disallowedTools`, `maxTurns` and `effort` in frontmatter, so you tune or swap one role without touching the rest |
 | Review rules sit in always-loaded context | The `review-loop` skill loads only when you invoke it (`disable-model-invocation: true`); the review agents, `scout`, `deep-thinker` and `security-auditor` set `omitClaudeMd`, so they do not load your `CLAUDE.md` |
 | Nothing stops the reviewer editing your code | Reviewers are read-only by file: scout, lens and verifier forbid `Write` and `Edit`, the judge forbids `Edit`. Only the `implementer` edits |
-| Copy and paste to share it, then drift | Plugin: two commands install agents and skill, one update path |
+| Copy and paste to share it, then drift | Plugin: two commands install agents and skills, one update path |
 | One model for everything | Presets in `models.json` are rendered into each file: `standard`, `budget`, `max`, `inherit` |
 | Scope is whatever you pasted | User scope (`~/.claude`) or project scope (`--project`) |
 | A re-install clobbers your edits | The installer keeps any differing file unless you pass `--force`, and backs it up to `~/.claude/backups/` first |
@@ -186,11 +189,11 @@ node dist/install.js --preset standard
 | Max with top-tier access | `max` | adds fable; security-auditor and the judge name mythos (needs Cyber Verification Program access; without it use `--set security-auditor=fable`) | 3 passes |
 | Unsure, or one model | `inherit` | whatever your session uses | 2 passes |
 
-Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents, commands and skills that differ are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first.
+Pick the row that matches your plan. If an agent names a model you cannot use: `node dist/install.js --set <agent>=<model>`. Existing agents, commands and skills that differ are never overwritten without `--force`; they are backed up to `~/.claude/backups/` first. After you pull a newer version, run the installer with `--force`, or a skill that changed keeps its old text.
 
 The installer owns `~/.claude/rules/routing.md` and rewrites it whole from `snippets/routing.md` (`--routing` is the default, `--no-routing` skips it). A hand-edited `routing.md` is backed up to `~/.claude/backups/` before it is replaced. The installer never edits your `CLAUDE.md`; if that file still holds an old `claude-agentic-harness:start/end` block, it warns and you remove the block by hand. Past 60 files or 3000 lines the reviewer asks you to confirm or narrow the scope.
 
-**Keep your own settings in a file, and check for drift.** Put a full config (the shape of a `models.json` preset) in a file such as `local.json` and pass `--config local.json`. `--check` renders it in memory and compares it with what is installed (agents, commands, skill, `rules/routing.md`, review-reports scripts and `budget.json`): it prints the files that differ and exits 1 on drift, 0 when clean. `local.json` in this repo is the maintainer's live setup: the `max` preset with the judge on opus, 2 passes and a 1.5M token ceiling.
+**Keep your own settings in a file, and check for drift.** Put a full config (the shape of a `models.json` preset) in a file such as `local.json` and pass `--config local.json`. `--check` renders it in memory and compares it with what is installed (agents, commands, skills, `rules/routing.md`, review-reports scripts and `budget.json`): it prints the files that differ and exits 1 on drift, 0 when clean. `local.json` in this repo is the maintainer's live setup: the `max` preset with the judge on opus, 2 passes and a 1.5M token ceiling.
 
 ```bash
 node dist/install.js --config local.json --check
@@ -198,7 +201,7 @@ node dist/install.js --config local.json --check
 
 Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch".
 
-**As a plugin.** For the agents and the `/claude-agentic-harness:review-loop` skill without cloning anything:
+**As a plugin.** For the agents and the `/claude-agentic-harness:review-loop` and `/claude-agentic-harness:verify-checklist` skills without cloning anything:
 
 ```text
 /plugin marketplace add wilson-3097/claude-agentic-harness

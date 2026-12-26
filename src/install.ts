@@ -59,7 +59,7 @@ export function loadConfig({ preset = "standard", configFile, sets = [], passes,
   return cfg;
 }
 
-export const SKILLS = ["review-loop"] as const;
+export const SKILLS = ["review-loop", "verify-checklist"] as const;
 
 export const SCRIPTS = ["retro", "budget", "feedback", "eval", "validate-summary", "review-precision"] as const;
 
@@ -199,9 +199,9 @@ function main(): void {
     fs.mkdirSync(path.dirname(f.dst), { recursive: true });
     fs.writeFileSync(f.dst, f.data);
   }
-  for (const s of SKILLS) if (fs.existsSync(path.join(target, "commands", `${s}.md`))) console.log(`note: an older commands/${s}.md is still there; the ${s} skill replaces it, so you can delete the file.`);
+  for (const s of ["review-loop"]) if (fs.existsSync(path.join(target, "commands", `${s}.md`))) console.log(`note: an older commands/${s}.md is still there; the ${s} skill replaces it, so you can delete the file.`); // only review-loop was once a command
   if (project && fs.existsSync(sharedBudget)) console.log(`note: a project install shares ${sharedBudget}; its token settings were left as they are.`);
-  console.log(`installed ${changes.length} agent file(s), the /review-loop skill and the review-reports scripts.\nRestart Claude Code (or open /agents) to load them.`);
+  console.log(`installed ${changes.length} agent file(s), the ${SKILLS.map((s) => `/${s}`).join(" and ")} skills and the review-reports scripts.\nRestart Claude Code (or open /agents) to load them.`);
 }
 
 if (require.main === module) {

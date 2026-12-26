@@ -46,6 +46,10 @@ assert.equal(fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md")
 run("--preset", "budget", "--force");
 assert.equal(fs.readFileSync(path.join(dir, "skills", "review-loop", "SKILL.md"), "utf8"), skillText);
 assert.ok(fs.readdirSync(path.join(dir, "backups")).some((b) => b.startsWith("skills-")));
+assert.ok(fs.existsSync(path.join(dir, "skills", "verify-checklist", "SKILL.md")));
+const checklistText = fs.readFileSync(path.join(dir, "skills", "verify-checklist", "SKILL.md"), "utf8");
+assert.match(checklistText, /^name: verify-checklist$/m); assert.ok(!checklistText.includes("disable-model-invocation"), "the model can invoke it");
+assert.ok(!checklistText.includes("{{"), "skill placeholders rendered");
 // routing: the installer owns rules/routing.md whole, never touches CLAUDE.md
 const routingSrc = fs.readFileSync(path.join(root, "snippets", "routing.md"), "utf8");
 assert.equal(fs.readFileSync(path.join(dir, "rules", "routing.md"), "utf8"), routingSrc);

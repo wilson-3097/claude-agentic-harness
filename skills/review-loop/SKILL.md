@@ -13,7 +13,7 @@ Run the whole loop without asking me anything further: review, verify, judge, fi
 
 After `REVIEW DONE`, try it live before you call the change done, because reading code misses what only shows when it runs:
 1. Settle the open release gates you can check yourself, read-only. Ask me for the rest in one message.
-2. Run the report's "Try it live" journeys (at most 5) through the real product, as the user would. Use only an environment, data and actions that I or the repo's profile allow. If none is allowed or it cannot run, skip this step.
+2. Run the report's "Try it live" journeys (at most 5) through the real product, as the user would. Use only an environment, data and actions that I or the repo's profile allow. If none is allowed or it cannot run, skip the run. If the repo has a checklist (`{{REPORTS_DIR}}/<repo-name>/checklist.md`, kept by the `verify-checklist` skill), add these journeys and the gates to it either way, and record each result there with the version it was seen on (`blocked` when the run was skipped).
 3. A script or test you wrote for this counts as evidence only if it fails on the code before the fix.
 4. Fix nothing on your own here: a journey that fails is a new finding, so report it with what you did and what you saw. If the review had called that code fine, record it (`eval.cjs escape`, see Lessons in the code-reviewer).
 

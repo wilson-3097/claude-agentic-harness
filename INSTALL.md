@@ -16,6 +16,6 @@ This file is written for Claude Code. If a user gave you this repo's link and as
 8. **Verify:** run `npm test` in the folder and list the installed files in `~/.claude/agents/`. Report any failure plainly.
 9. **Finish with four lines:** what was installed and with which models, that they should restart Claude Code or open `/agents`, how to start (the `/review-loop` skill, or "review my branch"), and how to change a model later (`--set <agent>=<model>`).
 
-Plugin route (agents and the `/claude-agentic-harness:review-loop` skill only, every agent on the session's model): `/plugin marketplace add wilson-3097/claude-agentic-harness`, then `/plugin install claude-agentic-harness@claude-agentic-harness`. Steps 2 to 7 remain the way to choose a preset and add the budget governor and routing block.
+Plugin route (agents and the `/claude-agentic-harness:review-loop` and `/claude-agentic-harness:verify-checklist` skills only, every agent on the session's model): `/plugin marketplace add wilson-3097/claude-agentic-harness`, then `/plugin install claude-agentic-harness@claude-agentic-harness`. Steps 2 to 7 remain the way to choose a preset and add the budget governor and routing block.
 
 Rules: do not edit anything outside `~/.claude` and the clone folder, do not push or commit anything, and do not run `--force` without an explicit yes. If a model they name is not available to them, switch that agent to `inherit` and say so.

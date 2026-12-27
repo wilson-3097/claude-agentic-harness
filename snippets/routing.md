@@ -5,7 +5,7 @@ Default: do the work inline in the main session. If I name an agent or model, us
 Escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met; inline-first never overrides them.
 Delegate ONLY for: parallel independent work, noisy reads that would flood the context, fresh-context review, or a well-scoped task a cheaper model can do. A subagent does not give a better answer by itself.
 
-Effort: the main session runs at `medium`. Use `/effort high`, `xhigh` or `ultrathink` for subtle bugs and hard design. `max` only for hard unattended problems.
+Effort: the main session runs at `high`. Use `/effort xhigh` or `ultrathink` for subtle bugs and hard design. `max` only for hard unattended problems.
 
 | Task | Run this | Model |
 |---|---|---|

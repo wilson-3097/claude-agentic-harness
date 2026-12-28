@@ -13,22 +13,20 @@ Effort: the main session runs at `high`. Use `/effort xhigh` or `ultrathink` for
 | Find files, grep, list, poll CI, summarise logs | `scout` | haiku |
 | Well-scoped edit with a clear spec: add a flag, bulk rename, apply a known fix, tests, PR text | one `implementer`, then check the diff yourself | sonnet |
 | Root cause in a large or unfamiliar codebase where the search would flood the context, plans and specs, security hunting, judging other agents' output | `researcher` | opus |
-| PR or branch review | `code-reviewer` only (it runs its own scouts, lenses, verifier, judge, implementer); `/review-loop` for the full loop | mixed |
+| Finished change, small and ordinary | review the diff inline, then `verify` | main |
+| Finished change that is large (over about 10 files or 300 lines) or risky (sign-in, permissions, tenancy, money, migrations, API contracts, CI or deploy), and any PR or branch review I ask for | `code-reviewer`, without waiting to be asked, as a single review that edits nothing; `/review-loop` when I want the fixes too | mixed |
 | Critique or improve a system, plan or harness | 2-3 `researcher` critics with different lenses -> `implementer` fixes -> critics again; stop at no blocker, max 3 rounds | mixed |
 | Hard design call or bug that `researcher` or the main session could not settle; a higher-model judge (one fresh `deep-thinker` per judging step) | `deep-thinker` | fable |
 | Disputed or low-confidence security verdict after `researcher` | `security-auditor` | fable |
 
 Rules:
+- Skills and the harness split the work: a skill such as `superpowers:brainstorming`, `grilling` or `superpowers:writing-plans` shapes it, the table above says who builds it, and `code-reviewer` reviews it in place of `superpowers:requesting-code-review`. Before a change to runtime behaviour is called ready to merge or release, run `verify-checklist`.
 - Escalate one tier only when a check or result fails, never up front and never by retrying the same tier. Say in one line why the lower tier was not enough.
 - `deep-thinker` and `security-auditor` run one at a time, never in a fan-out.
 - Security-sensitive code (shield rules, auth, tenancy) is written by `implementer` and reviewed by `researcher`.
 - Caps: development up to 10 subagents; at most 10 run at once, queue the rest. `code-reviewer` sets its own fan-out.
 - Unattended runs (`claude -p`, scripts, loops) always set `--max-turns` and `--max-budget-usd`.
-- Never call `review-scout`, `review-lens`, `review-verifier` or `review-judge` directly.
 - `code-reviewer` replies `REVIEW RUNNING: ...` each time it waits for its subagents. Only `REVIEW DONE` is the result, and `REVIEW NEEDS ANSWER` is a question for me. Until then, do not edit, commit or run checks in the tree it reviews: its fixer skips any file that changed.
 - Run independent delegations in the background and in parallel. Never let two agents edit the same files at once.
-- Never break existing behaviour: check callers and tests of anything changed before saying done.
 - When I ask for the review loop in chat (not as `/review-loop`), read the `review-loop` skill file and follow it as if I had run it, with my target and pass cap (the default cap if I gave none).
 - A bug that turns up after a review passed the code (in a live test, from a person or another reviewer): record it with `eval.cjs escape`, as the code-reviewer's Lessons section shows, before you fix it.
-- A second opinion on a review (Superpowers review or `/code-review`) only when I ask.
-- Call the `advisor` tool, when available, before committing to an approach on long tasks and before declaring done.

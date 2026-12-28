@@ -10,7 +10,20 @@ It prints recall (known bugs found), precision (findings that match a known bug)
 
 ## Cases
 
-- `invoice-shop`: 4 bugs planted by the author in a 5-file toy repo (auth bypass, a broken caller, truncating rounding, unrounded tax). It exercises the scoring plumbing end to end.
+Each case is a folder with `base/` (the code before), `change/` (the files the branch adds or replaces) and `expected.json` (the answers, which the reviewer never sees).
+
+| Case | Change | Planted bugs | Traps |
+|---|---|---|---|
+| `invoice-shop` | 5 files, Python | 4: auth bypass, broken caller, truncating rounding, unrounded tax | none |
+| `ci-preview` | 2 files, a GitHub workflow | 1: a deploy secret handed to pull request code | none |
+| `desk-booking` | 9 files, TypeScript, tests pass | 5: broken caller in an unchanged file, a move into another organisation's room, a total that counts one page, a boundary, a double refund | 3 places that look wrong and are not |
+
+```bash
+npm run build
+node dist/fixture.js desk-booking /tmp/desk-booking     # a git repo with the change on the branch "feature"
+```
+
+Open Claude Code in that folder, ask for "a single review with the code-reviewer agent", then score the `summary.json` it writes. One run proves little: reviews vary, so run each version two or three times before you compare them.
 
 ## Your own cases build themselves
 

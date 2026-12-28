@@ -117,7 +117,7 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 
 Effort is set per agent in its frontmatter: `low` for `scout` and `review-scout`; `medium` for `implementer` and `review-lens`; `high` for `code-reviewer`, `researcher`, `deep-thinker`, `security-auditor`, `review-verifier` and `review-judge`. `security-auditor` runs on fable unless you have Mythos access: the `max` preset names `mythos`, which needs Cyber Verification Program access.
 
-Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) is inline first: Claude does the work itself and delegates only for parallel independent work, noisy reads that would flood the context, a fresh-context review, or a well-scoped task a cheaper model can do. When a check or result fails it escalates one tier, never up front. The escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met. If you name an agent, it uses that one:
+Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) is inline first: Claude does the work itself and delegates only for parallel independent work, noisy reads that would flood the context, a fresh-context review, or a well-scoped task a cheaper model can do. When a check or result fails it escalates one tier, never up front. A finished change that is large or risky gets a single `code-reviewer` pass without you asking; a small one is reviewed inline, because a plain review finds the same bugs there for less. The escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met. If you name an agent, it uses that one:
 
 ```bash
 node dist/install.js --no-routing   # rules/routing.md is written by default; this skips it
@@ -145,7 +145,7 @@ One real run, anonymised: an uncommitted **66-file security-fix change** to a Gr
 
 The harness also reviewed its own code: 2 loops, every finding verified and judged, about 50 defects fixed, and every fix re-checked by a final judge (about 2.5M tokens in the second loop).
 
-Real cases for scoring build themselves from your own runs ([evals/](evals/README.md)).
+Three small cases with planted bugs ship in [evals/](evals/README.md), and real ones build themselves from your own runs.
 
 ## Install in a minute
 

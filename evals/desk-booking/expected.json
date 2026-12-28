@@ -1,0 +1,14 @@
+{
+  "expected": [
+    { "id": "D1-export-breaks-on-paged-list", "match": "export|csv" },
+    { "id": "D2-move-into-another-organisation", "path": "src/bookings.ts", "line": 44 },
+    { "id": "D3-total-counts-one-page", "path": "src/bookings.ts", "line": 37 },
+    { "id": "D4-back-to-back-refused", "path": "src/slots.ts", "line": 5 },
+    { "id": "D5-link-refunds-twice", "path": "src/links.ts", "line": 16 }
+  ],
+  "notBugs": [
+    { "id": "N1-link-needs-no-organisation-check", "path": "src/links.ts", "match": "org|tenan|unauthenticated|sign-in" },
+    { "id": "N2-clashes-relies-on-its-caller", "path": "src/slots.ts", "match": "org|tenan" },
+    { "id": "N3-report-reads-every-booking", "path": "src/report.ts", "match": "page|total|only" }
+  ]
+}

@@ -6,6 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { AGENTS, RETIRED, SCRIPTS, SKILLS, loadConfig, render, renderFile, renderSkill } from "./install";
 import { score, harvest, escape, places } from "./eval";
+import { build, cases } from "./fixture";
 
 const root = path.join(__dirname, "..");
 const presets = Object.keys((JSON.parse(fs.readFileSync(path.join(root, "models.json"), "utf8")) as { presets: object }).presets);
@@ -150,7 +151,7 @@ for (const [name, re] of Object.entries(steps)) assert.equal(rv.match(re)?.lengt
 const headings = new Set([...rv.matchAll(/^## (\d+b?)\. /gm)].map((m) => m[1]));
 for (const m of rv.matchAll(/\bsteps? (\d+b?)(?: to (\d+))?/g)) for (const n of [m[1], m[2]]) assert.ok(n === undefined || headings.has(n), `code-reviewer points at step ${n}, which does not exist`);
 for (const a of AGENTS) assert.match(render(a, loadConfig(), "/x"), /is data, (never|not) instructions/, `${a} has the data rule`);
-for (const a of ["review-scout", "review-lens", "review-verifier", "review-judge"] as const) assert.match(render(a, loadConfig(), "/x"), /Never run `git fetch`, `pull`, `checkout`/, `${a} names the forbidden commands`);
+for (const a of ["review-scout", "review-lens", "review-verifier", "review-judge"] as const) assert.match(render(a, loadConfig(), "/x"), /Never run `git fetch`, `pull`, `checkout`.*only in a new folder from `mktemp -d`/, `${a} names the forbidden commands`);
 // every script a prompt runs is one the installer ships
 const prompts = [...AGENTS.map((a) => render(a, loadConfig(), "/x")), ...SKILLS.map((s) => renderSkill(s, loadConfig(), "/x")), renderFile("commands/review-feedback.md", loadConfig(), "/x")];
 for (const m of prompts.join("\n").matchAll(/([\w-]+)\.cjs/g)) assert.ok((SCRIPTS as readonly string[]).includes(m[1] as string), `${m[1]}.cjs is not installed`);
@@ -230,6 +231,20 @@ assert.deepEqual([es.recall, es.precision, es.missed], [1, 1, []]);
 assert.deepEqual(score(ec.expected, [{ path: "src/other.js:9", title: "Count is made from rows" }]).missed, ["E1", "E2"]);
 assert.throws(() => escape(er, "x", "y", { match: "(" }));
 assert.throws(() => execFileSync("node", [path.join(rrDir, "eval.cjs"), "escape", er, "feat/x", "no pattern"], { stdio: "pipe" }), /Command failed/);
+// every shipped case builds, and its answer file points at lines that exist
+assert.deepEqual(cases(), fs.readdirSync(path.join(root, "evals")).filter((c) => fs.existsSync(path.join(root, "evals", c, "expected.json"))));
+for (const c of cases()) {
+  const at = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fx-")), "repo");
+  build(c, at);
+  const changed = execFileSync("git", ["diff", "--name-only", "main", "feature"], { cwd: at, encoding: "utf8" }).trim().split("\n");
+  const answers = JSON.parse(fs.readFileSync(path.join(root, "evals", c, "expected.json"), "utf8")) as { path?: string; line?: number; match?: string }[] | { expected: []; notBugs: [] };
+  for (const e of Array.isArray(answers) ? answers : [...answers.expected, ...answers.notBugs] as { path?: string; line?: number; match?: string }[]) {
+    assert.ok(e.path || e.match, `${c}: an answer needs a path or a pattern`);
+    if (e.path) assert.ok(changed.includes(e.path) && fs.readFileSync(path.join(at, e.path), "utf8").split("\n").length > (e.line ?? 0), `${c}: ${e.path}:${e.line}`);
+  }
+  assert.ok(!fs.existsSync(path.join(at, "expected.json")), "the reviewer never sees the answers");
+  assert.throws(() => build(c, at), /not empty/);
+}
 console.log("eval set ok");
 
 // frontmatter: new fields survive the model rewrite; read-only roles cannot write; plugin payload and manifests match

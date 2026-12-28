@@ -1,0 +1,1 @@
+Page the booking list, move bookings between rooms, add guest cancel links

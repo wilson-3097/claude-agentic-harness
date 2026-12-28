@@ -11,7 +11,8 @@ export const cases = (): string[] => fs.readdirSync(evals).filter((c) => fs.exis
 export function build(name: string, dir: string): void {
   if (!cases().includes(name)) throw new Error(`unknown case "${name}" (have: ${cases().join(", ")})`);
   if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error(`${dir} is not empty`);
-  const git = (...a: string[]): void => { execFileSync("git", ["-c", "user.name=Eval", "-c", "user.email=eval@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...a], { cwd: dir, stdio: "pipe" }); };
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))); // an exported GIT_DIR would send these commits into another repo
+  const git = (...a: string[]): void => { execFileSync("git", ["-c", "user.name=Eval", "-c", "user.email=eval@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...a], { cwd: dir, env, stdio: "pipe" }); };
   const commit = (from: string, message: string): void => { fs.cpSync(path.join(evals, name, from), dir, { recursive: true }); git("add", "-A"); git("commit", "-qm", message); };
   fs.mkdirSync(dir, { recursive: true });
   git("init", "-q", "-b", "main");

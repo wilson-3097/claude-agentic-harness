@@ -48,7 +48,7 @@ models.json           presets      ->  rendered into the files (standard, budget
 | Copy and paste to share it, then drift | Plugin: two commands install agents and skills, one update path |
 | One model for everything | Presets in `models.json` are rendered into each file: `standard`, `budget`, `max`, `inherit` |
 | Scope is whatever you pasted | User scope (`~/.claude`) or project scope (`--project`) |
-| A re-install clobbers your edits | Agents, commands and skills you changed stay unless you pass `--force`, and every file the installer replaces is copied to `~/.claude/backups/` first |
+| A re-install clobbers your edits | Agents, commands and skills you changed stay unless you pass `--force`, and every file the installer replaces is first copied to `backups/` in the folder it installs into (`~/.claude/backups/` by default) |
 
 ## What you get
 
@@ -186,7 +186,7 @@ The installer owns `~/.claude/rules/routing.md` and rewrites it whole from `snip
 node dist/install.js --config local.json --check
 ```
 
-Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch".
+Run it on a branch, a PR number, or plain words: "use the code-reviewer agent on my branch". In a headless run (`claude -p`), set `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`: by default Claude Code stops background agents after ten minutes, which cuts a large review off before it is verified.
 
 **As a plugin.** For the agents and the `/claude-agentic-harness:review-loop` and `/claude-agentic-harness:verify-checklist` skills without cloning anything:
 

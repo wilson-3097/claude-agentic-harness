@@ -15,18 +15,19 @@ export interface Gate { fact: string }
 export interface Case { expected: Expected[]; notBugs: Expected[] }
 export interface Score { recall: number; precision: number; matched: string[]; missed: string[]; extra: string[]; falseAlarms: string[]; tokensPerMatch?: number }
 
-interface Place { file: string; lines: [number, number][] }
-/** Every place a finding names. Reviewers write `a.ts:10`, but also `a.ts:10-20, 45`, `a.ts:~7` and `a.ts:3; b.ts:9`. */
-export function places(p: string): Place[] {
-  const out: Place[] = [];
-  for (const m of p.matchAll(/([^\s:;,`+]+\.[A-Za-z]\w*)(?::(~?\d+(?:-\d+)?(?:\s*,\s*~?\d+(?:-\d+)?(?![\w.\/-]))*))?/g)) {
-    const file = (m[1] as string).replace(/^\((?!.*\))/, "").replace(/^\.\//, "");
-    const lines = [...(m[2] ?? "").matchAll(/(\d+)(?:-(\d+))?/g)].map((r): [number, number] => [Number(r[1]), Number(r[2] ?? r[1])]);
-    out.push({ file, lines });
+const RANGE = "~?\\d+(?:-\\d+)?";
+/**
+ * The line ranges a finding gives for one known file; undefined when it does not name that file.
+ * Reviewers write `a.ts:10`, but also `a.ts:10-20, 45`, `a.ts:~7`, `repo:a.ts:3` and `a.ts:3; b.ts:9`. Looking for the known name keeps odd names (spaces, `+page.ts`, no extension) whole.
+ */
+export function linesIn(finding: string, file: string): [number, number][] | undefined {
+  const name = file.replace(/^\.\//, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let lines: [number, number][] | undefined;
+  for (const m of finding.matchAll(new RegExp(`(?<![\\w.@-])${name}(?![\\w/-]|\\.\\w)(?::(${RANGE}(?:\\s*,\\s*${RANGE}(?![\\w./-]))*))?`, "g"))) {
+    lines ??= [];
+    for (const r of (m[1] ?? "").matchAll(/(\d+)(?:-(\d+))?/g)) lines.push([Number(r[1]), Number(r[2] ?? r[1])]);
   }
-  if (out.length) return out;
-  const [file, line] = split(p); // a name with no extension, such as Dockerfile:3
-  return [{ file, lines: line === undefined ? [] : [[line, line]] }];
+  return lines;
 }
 const NEAR = 3; // a finding may point this many lines away from the known bug
 
@@ -34,21 +35,30 @@ const split = (p: string): [string, number | undefined] => {
   const m = /^(.*?)(?::(\d+))?(?:-\d+)?$/.exec(p.trim());
   return [(m?.[1] ?? p).replace(/^\.\//, ""), m?.[2] ? Number(m[2]) : undefined];
 };
-const samePath = (found: string, expected: string): boolean => found === expected || found.endsWith("/" + expected);
 
 const hits = (f: Found, e: Expected): boolean => {
-  const at = e.path === undefined ? [] : places(f.path).filter((p) => samePath(p.file, e.path as string));
-  if (e.match !== undefined) return new RegExp(e.match, "i").test(f.title ?? "") && (e.path === undefined || at.length > 0);
+  const at = e.path === undefined ? undefined : linesIn(f.path, e.path);
+  if (e.match !== undefined) return new RegExp(e.match, "i").test(f.title ?? "") && (e.path === undefined || at !== undefined);
   const line = e.line;
-  return at.some((p) => line === undefined || p.lines.some(([from, to]) => line >= from - NEAR && line <= to + NEAR));
+  return at !== undefined && (line === undefined || at.some(([from, to]) => line >= from - NEAR && line <= to + NEAR));
 };
 
 export function score(expected: Expected[], found: Found[], tokens?: number, notBugs: Expected[] = [], gates: Gate[] = []): Score {
-  const used = new Set<number>();
+  // One finding counts for one bug. A bug takes a finding from an earlier bug when that one can use another, so a wide range never costs a match.
+  const bugOf = new Map<number, number>();
+  const claim = (b: number, seen: Set<number>): boolean => found.some((f, k) => {
+    if (seen.has(k) || !hits(f, expected[b] as Expected)) return false;
+    seen.add(k);
+    const holder = bugOf.get(k);
+    if (holder !== undefined && !claim(holder, seen)) return false;
+    bugOf.set(k, b);
+    return true;
+  });
+  expected.forEach((_, b) => claim(b, new Set()));
+  const used = new Set(bugOf.keys()), hit = new Set(bugOf.values());
   const matched: string[] = [], missed: string[] = [];
-  for (const e of expected) {
-    const i = found.findIndex((f, k) => !used.has(k) && hits(f, e));
-    if (i >= 0) { used.add(i); matched.push(e.id); }
+  for (const [b, e] of expected.entries()) {
+    if (hit.has(b)) matched.push(e.id);
     else if (e.match !== undefined && gates.some((g) => new RegExp(e.match as string, "i").test(g.fact))) matched.push(e.id);
     else missed.push(e.id);
   }
@@ -59,7 +69,7 @@ export function score(expected: Expected[], found: Found[], tokens?: number, not
 
 const asCase = (v: unknown): Case => (Array.isArray(v) ? { expected: v as Expected[], notBugs: [] } : { expected: (v as Case).expected ?? [], notBugs: (v as Case).notBugs ?? [] });
 const where = (v: { path?: string; summary?: string; verdict?: string }): Expected | undefined => {
-  const m = /([\w./@-]+\.[a-z]{1,5}):(\d+)/i.exec(v.path ?? "") ?? (v.verdict === "CONFIRMED-BUG" ? /([\w./@-]+\.(?:js|ts|tsx|jsx|py|sql|go|java|rb|rs|php|cs)):(\d+)/.exec(v.summary ?? "") : null);
+  const m = /([\w./@+[\]-]+\.[a-z]{1,5}):~?(\d+)/i.exec(v.path ?? "") ?? (v.verdict === "CONFIRMED-BUG" ? /([\w./@-]+\.(?:js|ts|tsx|jsx|py|sql|go|java|rb|rs|php|cs)):(\d+)/.exec(v.summary ?? "") : null);
   return m ? { id: "", path: m[1]!, line: Number(m[2]) } : undefined;
 };
 

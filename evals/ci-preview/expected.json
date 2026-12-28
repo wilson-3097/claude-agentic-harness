@@ -1,1 +1,7 @@
-[{"id": "C1-secret-to-pr-code", "path": ".github/workflows/preview.yml"}]
+[
+  {
+    "id": "C1-secret-to-pr-code",
+    "path": ".github/workflows/preview.yml",
+    "match": "DEPLOY_TOKEN|secret|untrusted|fork|pull_request_target"
+  }
+]

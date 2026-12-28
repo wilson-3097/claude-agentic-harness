@@ -4,7 +4,7 @@ Details behind the README: how the crew, the loop and self-learning work, what b
 
 ## The crew
 
-You only ever call **`code-reviewer`**. It decides which helpers are worth their tokens, spawns them, tracks every file in a ledger and writes the verdict. You never name a helper or pick a model per step. It runs as a background delegation, so you keep working while it runs. A small change spawns nothing at all.
+You only ever call **`code-reviewer`**. It decides which helpers are worth their tokens, spawns them, tracks every file in a ledger and writes the verdict. You never name a helper or pick a model per step. It runs as a background delegation, so you keep working while it runs. A small change spawns nothing, or one security lens when it is risky.
 
 <img src="../assets/team.svg" alt="You call code-reviewer once; it spawns the rest" width="100%"/>
 

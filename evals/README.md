@@ -6,7 +6,7 @@ Recall and precision are measured here, per preset, on cases you add.
 node dist/eval.js evals/<case>/expected.json <report-folder>/pass-1/summary.json
 ```
 
-It prints recall (known bugs found), precision (findings that match a known bug), and what was missed or extra. A finding matches when its path is the expected path (or ends with `/` plus the expected path) and its line is within 3 of the expected line; an expected bug with no line matches on the path alone.
+It prints recall (known bugs found), precision (findings that match a known bug), and what was missed or extra. A finding matches when its path is the expected path (or ends with `/` plus the expected path) and its line is within 3 of the expected line; an expected bug with no line matches on the path alone. With `match` (a regex) the finding's title decides instead of the line, in the given file if there is one.
 
 ## Cases
 
@@ -14,7 +14,7 @@ Each case is a folder with `base/` (the code before), `change/` (the files the b
 
 | Case | Change | Planted bugs | Traps |
 |---|---|---|---|
-| `invoice-shop` | 5 files, Python | 4: auth bypass, broken caller, truncating rounding, unrounded tax | none |
+| `invoice-shop` | 5 files, Python | 5: auth bypass, broken caller, truncating rounding, tax left as a fraction, taxed total truncated | none |
 | `ci-preview` | 2 files, a GitHub workflow | 1: a deploy secret handed to pull request code | none |
 | `desk-booking` | 9 files, TypeScript, tests pass | 5: broken caller in an unchanged file, a move into another organisation's room, a total that counts one page, a boundary, a double refund | 3 places that look wrong and are not |
 
@@ -23,7 +23,7 @@ npm run build
 node dist/fixture.js desk-booking /tmp/desk-booking     # a git repo with the change on the branch "feature"
 ```
 
-Open Claude Code in that folder, ask for "a single review with the code-reviewer agent", then score the `summary.json` it writes. One run proves little: reviews vary, so run each version two or three times before you compare them.
+Open Claude Code in that folder, ask for "a single review with the code-reviewer agent", then score the `summary.json` it writes. One run proves little: reviews vary, so run each version two or three times before you compare them. These cases are small, and a plain review finds nearly all of their bugs too. Use them to catch a reviewer that got worse, and a real change of 20 files or more to see whether one is better.
 
 ## Your own cases build themselves
 

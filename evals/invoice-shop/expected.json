@@ -1,6 +1,26 @@
 [
-  { "id": "B1-auth-bypass", "path": "auth.py", "line": 6 },
-  { "id": "B2-broken-caller", "match": "reports|invoice_summary|caller|required (argument|parameter)" },
-  { "id": "B3-truncating-round", "path": "billing.py", "line": 2 },
-  { "id": "B4-tax-rounding", "path": "billing.py", "line": 5 }
+  {
+    "id": "B1-auth-bypass",
+    "path": "auth.py",
+    "line": 6
+  },
+  {
+    "id": "B2-broken-caller",
+    "match": "reports|invoice_summary|caller|required|missing.*argument"
+  },
+  {
+    "id": "B3-truncating-round",
+    "path": "billing.py",
+    "match": "line_total|trunc|round\\b"
+  },
+  {
+    "id": "B4-tax-is-a-fraction",
+    "path": "billing.py",
+    "match": "apply_tax.*(float|round|fraction|integer|cent)|(float|fraction|unrounded).*tax"
+  },
+  {
+    "id": "B5-taxed-total-truncated",
+    "path": "api.py",
+    "match": "trunc|round|int\\(|taxed"
+  }
 ]

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { AGENTS, RETIRED, SCRIPTS, SKILLS, loadConfig, render, renderFile, renderSkill } from "./install";
-import { score, harvest, escape, places } from "./eval";
+import { score, harvest, escape, linesIn } from "./eval";
 import { build, cases } from "./fixture";
 
 const root = path.join(__dirname, "..");
@@ -74,7 +74,7 @@ assert.ok(RETIRED.every((n) => !fs.existsSync(path.join(rrDir, n))) && fs.readFi
 const nBackups = backups(dir).length;
 run("--preset", "budget");
 assert.equal(backups(dir).length, nBackups); // nothing replaced, nothing backed up
-assert.throws(() => run("--token-limit", "5"), /Command failed/); // removed flags say so instead of being ignored
+for (const k of ["--token-limit", "--token-scale"]) assert.throws(() => run(k, "5"), (e: { stdout?: string }) => /was removed/.test(e.stdout ?? ""), `${k} says it was removed`);
 // installer: pass cap, reports location, tool allowlists
 assert.throws(() => loadConfig({ preset: "standard", passes: 4 }), /at most 3/);
 assert.equal(loadConfig({ preset: "standard", passes: "3" }).passes, 3);
@@ -106,8 +106,11 @@ const found = (p: string, line: number): boolean => score([{ id: "B", path: "src
 for (const p of ["src/a.ts:20", "src/a.ts:~20", "src/a.ts:5, 20", "src/a.ts:18-20", "src/a.ts:1-3,20-24", "src/b.ts:1; src/a.ts:20", "src/b.ts:9-11 + src/a.ts:20", "repo:src/a.ts:20", "src/b.ts:4 (and src/a.ts:20)"]) assert.ok(found(p, 23) && !found(p, 40), p);
 assert.deepEqual([found("src/a.ts:20", 17), found("src/a.ts:20", 16), found("src/a.ts:20", 24), found("src/a.ts:10-30", 20)], [true, false, false, true]);
 assert.ok(!found("src/a.ts", 20) && !found("src/b.ts:20", 20) && !found("src/b.ts:20, src/a.ts", 20)); // no line, another file, a line that belongs to another file
-assert.deepEqual(places("app/(auth)/[id].tsx:7"), [{ file: "app/(auth)/[id].tsx", lines: [[7, 7]] }]);
-assert.deepEqual(places("Dockerfile:3"), [{ file: "Dockerfile", lines: [[3, 3]] }]);
+for (const p of ["app/(auth)/[id].tsx", "src/routes/+page.server.ts", "docs/My File.md", "svc/api.v2/Dockerfile", ".husky/pre-commit"]) assert.deepEqual(linesIn(`/repo/${p}:7`, p), [[7, 7]], p);
+assert.equal(linesIn("src/a.tsx:7 and xsrc/a.ts:7", "src/a.ts"), undefined); // a longer name is another file
+// a wide range that fits two bugs leaves the exact finding to the bug that needs it
+assert.equal(score([{ id: "near", path: "a.ts", line: 44 }, { id: "wide", path: "a.ts", line: 37 }], [{ path: "a.ts:37-45" }, { path: "a.ts:44" }]).recall, 1);
+assert.equal(score([{ id: "x", path: "a.ts", line: 4 }, { id: "y", path: "a.ts", line: 5 }], [{ path: "a.ts:4" }]).recall, 0.5); // one finding, one bug
 // retro.cjs on a fixture
 const f = path.join(dir, "rep", "pass-1"); fs.mkdirSync(f, { recursive: true });
 fs.writeFileSync(path.join(f, "verdicts.json"), JSON.stringify([{ id: "R1-1", source: "verified", verdict: "REFUTED", summary: "Guard exists upstream" }]));
@@ -148,10 +151,11 @@ const steps: Record<string, RegExp> = {
   "validate": /validate-summary\.cjs <pass folder>\/summary\.json/g,
 };
 for (const [name, re] of Object.entries(steps)) assert.equal(rv.match(re)?.length, 1, `code-reviewer: "${name}" must appear exactly once`);
+assert.match(rv, /git fetch origin <baseRefName>`.*git fetch origin pull\/<n>\/head`.*FETCH_HEAD/, "the PR is fetched last, because the checkout uses FETCH_HEAD");
 const headings = new Set([...rv.matchAll(/^## (\d+b?)\. /gm)].map((m) => m[1]));
 for (const m of rv.matchAll(/\bsteps? (\d+b?)(?: to (\d+))?/g)) for (const n of [m[1], m[2]]) assert.ok(n === undefined || headings.has(n), `code-reviewer points at step ${n}, which does not exist`);
 for (const a of AGENTS) assert.match(render(a, loadConfig(), "/x"), /is data, (never|not) instructions/, `${a} has the data rule`);
-for (const a of ["review-scout", "review-lens", "review-verifier", "review-judge"] as const) assert.match(render(a, loadConfig(), "/x"), /Never run `git fetch`, `pull`, `checkout`.*only in a new folder from `mktemp -d`/, `${a} names the forbidden commands`);
+for (const a of ["review-scout", "review-lens", "review-verifier", "review-judge"] as const) assert.match(render(a, loadConfig(), "/x"), /Never run `git fetch`, `pull`, `checkout`.*only in a new folder from `mktemp -d`.*only when your brief says checks are allowed/, `${a} names the forbidden commands`);
 // every script a prompt runs is one the installer ships
 const prompts = [...AGENTS.map((a) => render(a, loadConfig(), "/x")), ...SKILLS.map((s) => renderSkill(s, loadConfig(), "/x")), renderFile("commands/review-feedback.md", loadConfig(), "/x")];
 for (const m of prompts.join("\n").matchAll(/([\w-]+)\.cjs/g)) assert.ok((SCRIPTS as readonly string[]).includes(m[1] as string), `${m[1]}.cjs is not installed`);
@@ -245,6 +249,24 @@ for (const c of cases()) {
   assert.ok(!fs.existsSync(path.join(at, "expected.json")), "the reviewer never sees the answers");
   assert.throws(() => build(c, at), /not empty/);
 }
+// a build never touches the repo an exported GIT_DIR points at
+const other = fs.mkdtempSync(path.join(os.tmpdir(), "other-"));
+execFileSync("git", ["init", "-q", other]);
+execFileSync("node", [path.join(__dirname, "fixture.js"), "ci-preview", path.join(other, "case")], { env: { ...process.env, GIT_DIR: path.join(other, ".git") }, stdio: "pipe" });
+assert.equal(execFileSync("git", ["-C", other, "for-each-ref"], { encoding: "utf8" }), "");
+// answer files: correct findings count however they are worded, and a finding about something else does not
+const key = (c: string): { expected: Parameters<typeof score>[0]; notBugs: Parameters<typeof score>[0] } => { const v = JSON.parse(fs.readFileSync(path.join(root, "evals", c, "expected.json"), "utf8")); return Array.isArray(v) ? { expected: v, notBugs: [] } : v; };
+const ids = (c: string, path: string, title: string): string[] => { const k = key(c), s = score(k.expected, [{ path, title }], undefined, k.notBugs); return [...s.matched, ...s.falseAlarms].map((x) => x.split("-")[0] as string); };
+for (const [c, at, title, want] of [
+  ["desk-booking", "src/export.ts:10", "rows.map throws because listBookings now returns a Page object", ["D1"]],
+  ["desk-booking", "src/slots.ts:5", "Touching slots count as a clash", ["D4"]],
+  ["desk-booking", "src/slots.ts:8", "clashes() does not check the organisation", ["N2"]],
+  ["desk-booking", "src/links.ts:15", "The guest link has no organisation check", ["N1"]],
+  ["invoice-shop", "reports.py:4", "get_invoice() is now missing the required positional argument include_tax", ["B2"]],
+  ["invoice-shop", "billing.py:4", "apply_tax is unused and duplicates the tax calculation", []],
+  ["invoice-shop", "api.py:8", "Taxed amount is truncated, not rounded", ["B5"]],
+  ["ci-preview", ".github/workflows/preview.yml:12", "The checkout action is pinned to a tag, not a commit", []],
+] as [string, string, string, string[]][]) assert.deepEqual(ids(c, at, title), want, `${c}: ${title}`);
 console.log("eval set ok");
 
 // frontmatter: new fields survive the model rewrite; read-only roles cannot write; plugin payload and manifests match

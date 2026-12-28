@@ -29,5 +29,6 @@ Rules:
 - Unattended runs (`claude -p`, scripts, loops) have a done condition and set `--max-turns`, so that a stuck run ends. No token or dollar limit.
 - `code-reviewer` replies `REVIEW RUNNING: ...` each time it waits for its subagents. Only `REVIEW DONE` is the result, and `REVIEW NEEDS ANSWER` is a question for me. Until then, do not edit, commit or run checks in the tree it reviews: its fixer skips any file that changed.
 - Run independent delegations in the background and in parallel. Never let two agents edit the same files at once.
+- A subagent's brief names what is forbidden as exact commands and paths, because "read-only" alone has failed: for read-only work no `git fetch`, `pull`, `checkout` or `stash`, and for a folder it must not open, the search command with that folder already excluded.
 - When I ask for the review loop in chat (not as `/review-loop`), read the `review-loop` skill file and follow it as if I had run it, with my target and pass cap (the default cap if I gave none).
 - A bug that turns up after a review passed the code (in a live test, from a person or another reviewer): record it with `eval.cjs escape`, as the code-reviewer's Lessons section shows, before you fix it.

@@ -35,7 +35,7 @@ You only ever call **`code-reviewer`**. It decides which helpers are worth their
 - **A finding is not real until something tried to kill it.** The verifier removes false alarms so you keep trusting the output. Then a fresh judge with no memory of the review re-traces every point from the code, and also re-checks what the verifier dropped.
 - **Only confirmed bugs are fixed**, and the next pass checks that the fix held. Later passes are targeted: they re-review only the files the fix touched, their dependents and anything left unread, not the whole diff again. The loop stops when a pass confirms only nits.
 - **Second opinion.** `/review-loop` can run the Superpowers review or `/code-review` first (a subagent cannot call skills) and hand the findings over as `second-opinion: <path>`. They are treated as unverified suspects and must pass the verifier and judge like any other finding.
-- **Big PRs get waves.** Up to 4 lenses run per wave; critical files a lens ran out of turns on go to a second wave in the same pass. Generated files are never critical, and at most 12 files rank as critical, so the tiers still rank something on a large change.
+- **Big PRs get waves.** Up to 4 lenses run at once, in as many waves as the files need; files a lens ran out of turns on go into the next wave. Generated files are never critical, and at most 12 files rank as critical, so the tiers still rank something on a large change.
 - **Judge:** a dedicated `review-judge` agent with no web tools. It still has Bash, so this narrows the exfiltration path rather than closing it; review untrusted code in a container. It never sees the verifier's reasoning or verdicts, only the claims, and decides from the code. Its model is per preset (`standard` opus, `max` mythos-class, `budget` sonnet). In `standard` the verifier and the judge are the same model family, which limits how independent they are; `max` is the stronger setup. A single pass has no judge.
 
 ## Self-learning
@@ -58,7 +58,7 @@ Capped per file to keep every review's reading cost bounded (`budget` 20, `stand
 
 Earlier versions sized a token budget per review, moved lenses to cheaper models as it ran out, and stopped at a hard limit. That was removed on 28 Dec 2026. In 41 recorded reviews 24 still went over the limit, so it did not hold, while it could still drop lenses or leave files unread.
 
-Fixed caps bound a review instead: 2 scouts (4 over the size gate), two waves of 4 lenses, 3 verifier batches, 3 judges and 1 escalation per pass, 2 passes by default and 3 at most, plus `maxTurns` on every agent. No model changes during a run. Critical files go to the lenses first, and what two waves cannot cover stays `needs-human` and is read first in the next pass. The reviewer still records each subagent's tokens, so the report can show what a review used by role.
+The caps on waves and batches went the same day. Two waves of lenses, 24 verified findings and 30 judged claims per pass were limits by another name: 13 of 76 recorded passes left files unread. Now a pass goes on until every critical and important file has had its lenses, every finding is verified and every claim is judged. What stays capped is how many agents run at once (4 scouts, 4 lenses, 3 verifiers, 3 judges, 1 escalation), the passes (2 by default, 3 at most) and `maxTurns` on every agent, so that a stuck agent ends. A file that comes back unread twice is listed as `needs-human`. The reviewer still records each subagent's tokens, only so that the report can show what a review used by role.
 
 ## Principles it operates on
 
@@ -79,7 +79,7 @@ The review design follows [*Designing an AI code review agent*](https://www.pune
 | 11 | Cross-file checks on contract changes | The verifier searches for places that still assume the old form |
 | 12 | Escalate uncertainty | `needs-human` and open questions; an unread risky file rules out `approve` |
 
-Beyond the blog: a judge, a fix step, a re-review and lessons. Past 3000 lines or 60 files the reviewer asks you to narrow or confirm; the review loop confirms it for you, and the wave cap then decides how many files each pass reads in depth. `eval.js` scores recall, precision and tokens per matched bug for any case you add, with gate flags (`--min-recall`, `--max-false-alarms`) for CI.
+Beyond the blog: a judge, a fix step, a re-review and lessons. Past 3000 lines or 60 files the reviewer asks you to narrow or confirm; the review loop confirms it for you, and every critical and important file still gets its lenses. `eval.js` scores recall, precision and tokens per matched bug for any case you add, with gate flags (`--min-recall`, `--max-false-alarms`) for CI.
 
 ## How accurate is it?
 
@@ -94,7 +94,7 @@ Score any case with `node dist/eval.js <expected.json> <summary.json>` (recall a
 
 **Automated** (`npm test`): rendering of every preset, installer behaviour (pass cap, report location, tool allowlists, routing.md, backups), the reviewer prompt's required steps, the feedback block (no paths, titles or made-up names leak), the eval scorer, `retro.cjs`.
 
-**Real runs:** a single-pass fan-out and a two-pass loop on a toy repo (executed checks caught a broken caller; the loop fixed 4 bugs and stopped at its cap), and a 3-pass loop on one large real PR, which exposed and led to these fixes: later passes are targeted, lenses get a second wave when they run out of turns, and at most 12 files rank as critical.
+**Real runs:** a single-pass fan-out and a two-pass loop on a toy repo (executed checks caught a broken caller; the loop fixed 4 bugs and stopped at its cap), and a 3-pass loop on one large real PR, which exposed and led to these fixes: later passes are targeted, lenses get another wave when they run out of turns, and at most 12 files rank as critical.
 
 **Large real run:** a 66-file security change over 8 passes (see the README's Evidence section). It led to batching for the verifier and judge, a closing check on the last fixes, and a wrong-record fix caught by the next pass.
 

@@ -26,7 +26,7 @@ Rules:
 - `deep-thinker` and `security-auditor` run one at a time, never in a fan-out.
 - Security-sensitive code (shield rules, auth, tenancy) is written by `implementer` and reviewed by `researcher`.
 - Caps: development up to 10 subagents; at most 10 run at once, queue the rest. `code-reviewer` sets its own fan-out.
-- Unattended runs (`claude -p`, scripts, loops) always set `--max-turns` and `--max-budget-usd`.
+- Unattended runs (`claude -p`, scripts, loops) have a done condition and set `--max-turns`, so that a stuck run ends. No token or dollar limit.
 - `code-reviewer` replies `REVIEW RUNNING: ...` each time it waits for its subagents. Only `REVIEW DONE` is the result, and `REVIEW NEEDS ANSWER` is a question for me. Until then, do not edit, commit or run checks in the tree it reviews: its fixer skips any file that changed.
 - Run independent delegations in the background and in parallel. Never let two agents edit the same files at once.
 - When I ask for the review loop in chat (not as `/review-loop`), read the `review-loop` skill file and follow it as if I had run it, with my target and pass cap (the default cap if I gave none).

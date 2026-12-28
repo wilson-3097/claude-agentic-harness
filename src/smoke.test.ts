@@ -140,8 +140,11 @@ const steps: Record<string, RegExp> = {
   "no saving on depth": /Never downgrade a model, skip a risky file or end a review early to save tokens/g,
   "shared databases": /shared, staging or production database or service, do not run those tests/g,
   "small high-risk change": /If the risk tier is high .*also spawn one `review-lens` with the security lens/g,
-  "scouts": /Spawn at most 2 `review-scout` agents/g,
+  "scouts": /Spawn one `review-scout` agent \(haiku\) per 40 files, at most 4 at once/g,
   "lenses": /Spawn at most 4 `review-lens` agents/g,
+  "every file gets its lenses": /Run as many waves as it takes until every critical and important file has had its lenses/g,
+  "every finding is verified": /Go on until every finding is verified/g,
+  "every claim is judged": /at most 3 at once, until every claim is judged/g,
   "verifier": /Spawn one `review-verifier` with every finding/g,
   "judge": /^1\. \*\*Judge\.\*\* One fresh `review-judge` agent each pass\./gm,
   "judge is independent": /do not give it your verifier's reasoning or verdicts/g,
@@ -152,6 +155,7 @@ const steps: Record<string, RegExp> = {
 };
 for (const [name, re] of Object.entries(steps)) assert.equal(rv.match(re)?.length, 1, `code-reviewer: "${name}" must appear exactly once`);
 assert.match(rv, /git fetch origin <baseRefName>`.*git fetch origin pull\/<n>\/head`.*FETCH_HEAD/, "the PR is fetched last, because the checkout uses FETCH_HEAD");
+assert.ok(!/budget\.cjs|waves per pass|more than (24|30) (findings|claims)|max-budget/.test([rv, fs.readFileSync(path.join(root, "snippets", "routing.md"), "utf8")].join()), "no token, dollar or total cap");
 const headings = new Set([...rv.matchAll(/^## (\d+b?)\. /gm)].map((m) => m[1]));
 for (const m of rv.matchAll(/\bsteps? (\d+b?)(?: to (\d+))?/g)) for (const n of [m[1], m[2]]) assert.ok(n === undefined || headings.has(n), `code-reviewer points at step ${n}, which does not exist`);
 for (const a of AGENTS) assert.match(render(a, loadConfig(), "/x"), /is data, (never|not) instructions/, `${a} has the data rule`);

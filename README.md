@@ -55,7 +55,7 @@ models.json           presets      ->  rendered into the files (standard, budget
 | | |
 |---|---|
 | **A loop that finishes the job** | Review, verify, judge, fix, re-review. It stops when a pass finds nothing verified, when the judge confirms nothing, or at the pass cap (2 by default, 3 at most). Past that it asks you first. |
-| **Findings checked twice** | A verifier tries to refute every finding (up to 24 per pass). A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
+| **Findings checked twice** | A verifier tries to refute every finding. A fresh, independent judge re-checks what survives. Only confirmed bugs get fixed. |
 | **Full coverage** | Every changed file ends as `scanned`, `deep-reviewed`, `skipped` or `needs-human`. The report lists what was **not** checked. |
 | **Depth where it matters** | Cheap scouts read everything first. The lenses then take the most **critical** files first, not the biggest. |
 | **Last fixes get checked too** | After the final fix, a report-only closing check re-reads exactly what changed, so a late fix cannot slip through. |
@@ -96,9 +96,9 @@ It also runs your repo's own typecheck, lint and tests on a local branch. For a 
 - Lessons live in plain files under `~/.claude/review-reports/`, outside your repo, so nothing is added to your project. Lessons come from your real loop runs. A lesson can lower a suspect's priority and never stops a check; refutation lessons are ignored for security files and until they repeat.
 - The lessons file is capped so every review stays cheap to start: 20 lines on `budget`, 60 on `standard`, 100 on `max`. Lowest-hit and oldest lessons are dropped first. Change it with `--lessons-cap N`.
 
-## What bounds a run
+## No token limit
 
-There is no token budget and nothing is downgraded halfway. A review is bounded by fixed caps: up to 4 scouts, two waves of 4 lenses, 3 verifier batches and 3 judges per pass, and 2 passes by default (3 at most). Critical files go to the lenses first, and anything two waves could not cover is listed as unread and read first by the next pass. The report shows the tokens used by role. A 3-pass loop on a very large PR can use over a million subagent tokens, so narrow the scope or ask for a single review when that is too much.
+Nothing in the harness counts tokens to stop a review, drop a lens or switch to a cheaper model. Every critical and important file gets its lenses, every finding is verified and every claim is judged, in as many waves as that takes. What is capped is how many agents run at once (4 scouts, 4 lenses, 3 verifiers, 3 judges), the number of passes (2 by default, 3 at most) and the turns of each agent, so that a stuck one ends. The report shows the tokens used by role. A loop on a very large PR can use several million subagent tokens, so narrow the scope or ask for a single review if you want less.
 
 ## The crew
 
@@ -171,7 +171,7 @@ node dist/install.js --preset standard
 
 | Your plan | Preset | Models | Loop |
 |---|---|---|---|
-| Pro | `budget` | sonnet, haiku | 2 passes |
+| Pro | `budget` | sonnet, haiku (cheaper models, no limit) | 2 passes |
 | Max | `standard` | opus, sonnet, haiku | 2 passes |
 | Max with top-tier access | `max` | adds fable; security-auditor and the judge name mythos (needs Cyber Verification Program access; without it use `--set security-auditor=fable`) | 3 passes |
 | Unsure, or one model | `inherit` | whatever your session uses | 2 passes |

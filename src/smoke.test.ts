@@ -90,9 +90,9 @@ assert.ok(fs.existsSync(path.join(home, ".claude", "review-reports", "eval.cjs")
 const fb = path.join(dir, "fbrun", "pass-1"); fs.mkdirSync(fb, { recursive: true });
 fs.writeFileSync(path.join(fb, "summary.json"), JSON.stringify({ pass: 1, verdict: "changes needed", filesTotal: 45, status: { "needs-human": 2 }, reported: 3, dropped: 1,
   findings: [{ id: "R1-1", path: "secret/auth.py", title: "customer-specific finding title" }], judge: { judged: 4, confirmedBug: 2, refuted: 1, unsure: 1 }, fixed: 2,
-  agentsUsed: { scouts: 2, lenses: 4, "acme-billing lens": 3 }, tokens: { used: 512345, byRole: { lenses: 9, "src/acme.ts": 4 }, tiers: { critical: 6, important: 14, routine: 25 } } }));
+  agentsUsed: { scouts: 2, lenses: 4, "acme-billing lens": 3 }, tokens: { used: 512345, byRole: { lenses: 9, escalation: 5, "src/acme.ts": 4 }, tiers: { critical: 6, important: 14, routine: 25 } } }));
 const fbOut = execFileSync("node", [path.join(rrDir, "feedback.cjs"), path.join(dir, "fbrun")], { encoding: "utf8" });
-assert.match(fbOut, /Files changed: 31-60/); assert.match(fbOut, /\(subagents\): 512345$/m); assert.match(fbOut, /Agents spawned: scouts 2, lenses 4, other 3$/m); assert.match(fbOut, /Tokens by role: lenses 9, other 4$/m); assert.match(fbOut, /\| 1 \| 3 \| 1 \| 4 \| 2 \| 1 \| 1 \| 2 \|/);
+assert.match(fbOut, /Files changed: 31-60/); assert.match(fbOut, /\(subagents\): 512345$/m); assert.match(fbOut, /Agents spawned: scouts 2, lenses 4, other 3$/m); assert.match(fbOut, /Tokens by role: lenses 9, escalation 5, other 4$/m); assert.match(fbOut, /\| 1 \| 3 \| 1 \| 4 \| 2 \| 1 \| 1 \| 2 \|/);
 assert.ok(!/auth\.py|secret|customer|acme/.test(fbOut), "feedback must not leak paths, titles or made-up names");
 fs.writeFileSync(path.join(fb, "summary.json"), JSON.stringify({ verdict: "approve acme/billing" }));
 assert.match(execFileSync("node", [path.join(rrDir, "feedback.cjs"), path.join(dir, "fbrun")], { encoding: "utf8" }), /Final verdict: unknown$/m);
@@ -155,6 +155,9 @@ const steps: Record<string, RegExp> = {
 };
 for (const [name, re] of Object.entries(steps)) assert.equal(rv.match(re)?.length, 1, `code-reviewer: "${name}" must appear exactly once`);
 assert.match(rv, /git fetch origin <baseRefName>`.*git fetch origin pull\/<n>\/head`.*FETCH_HEAD/, "the PR is fetched last, because the checkout uses FETCH_HEAD");
+assert.match(rv, /git -c core\.hooksPath=\/dev\/null worktree add/, "the caller's post-checkout hook never runs the PR's scripts");
+assert.match(rv, /any other file that nobody could read, .*rules out `approve`/, "an unread routine file blocks approve too");
+assert.match(rv, /batches of at most 8 grouped by file, one implementer after the other/, "a long fix list does not run one implementer out of turns");
 assert.ok(!/budget\.cjs|waves per pass|more than (24|30) (findings|claims)|max-budget/.test([rv, fs.readFileSync(path.join(root, "snippets", "routing.md"), "utf8")].join()), "no token, dollar or total cap");
 const headings = new Set([...rv.matchAll(/^## (\d+b?)\. /gm)].map((m) => m[1]));
 for (const m of rv.matchAll(/\bsteps? (\d+b?)(?: to (\d+))?/g)) for (const n of [m[1], m[2]]) assert.ok(n === undefined || headings.has(n), `code-reviewer points at step ${n}, which does not exist`);
@@ -184,6 +187,14 @@ const oldBudget = path.join(home, ".claude", "review-reports", "budget.json");
 fs.writeFileSync(oldBudget, "{}");
 execFileSync("node", [path.join(__dirname, "install.js"), "--project", "--preset", "max", "--force"], { cwd: proj, env: { ...process.env, HOME: home }, encoding: "utf8" });
 assert.ok(fs.existsSync(oldBudget));
+// a user-level preview names the files it would retire; a project install backs up an edited shared script at user level
+const homeEnv = { env: { ...process.env, HOME: home }, encoding: "utf8" } as const;
+assert.match(execFileSync("node", [path.join(__dirname, "install.js"), "--dry-run"], homeEnv), /retire budget\.json/);
+assert.ok(fs.existsSync(oldBudget), "a preview changes nothing");
+fs.writeFileSync(path.join(home, ".claude", "review-reports", "eval.cjs"), "// mine");
+execFileSync("node", [path.join(__dirname, "install.js"), "--project", "--preset", "max", "--force"], { ...homeEnv, cwd: proj });
+const homeBackups = path.join(home, ".claude", "backups");
+assert.ok(fs.readdirSync(homeBackups).some((b) => fs.existsSync(path.join(homeBackups, b, "eval.cjs")) && fs.readFileSync(path.join(homeBackups, b, "eval.cjs"), "utf8") === "// mine"));
 // scorer needs the full path and a line; retro prunes duplicates once and reads both verdict shapes
 assert.deepEqual(score([{ id: "B3", path: "src/billing.py", line: 2 }, { id: "B4", path: "src/billing.py", line: 5 }], [{ path: "src/billing.py" }, { path: "other/billing.py:2" }]).matched, []);
 assert.equal(score([{ id: "B1", path: "src/auth.py", line: 6 }], [{ path: "/repo/src/auth.py:7" }], 9000).tokensPerMatch, 9000);
@@ -270,7 +281,20 @@ for (const [c, at, title, want] of [
   ["invoice-shop", "billing.py:4", "apply_tax is unused and duplicates the tax calculation", []],
   ["invoice-shop", "api.py:8", "Taxed amount is truncated, not rounded", ["B5"]],
   ["ci-preview", ".github/workflows/preview.yml:12", "The checkout action is pinned to a tag, not a commit", []],
+  ["ci-preview", ".github/workflows/preview.yml:14", "PR head code runs with the deploy token", ["C1"]],
+  ["ci-preview", ".github/workflows/preview.yml:14", "Any pull request author can run code with deploy credentials", ["C1"]],
+  ["invoice-shop", "api.py:13", "delete_invoice gives the caller no sign that nothing was deleted", []],
+  ["invoice-shop", "billing.py:5", "Tax is not rounded to whole cents", ["B4"]],
+  ["invoice-shop", "billing.py:5", "apply_tax does not round its result", ["B4"]],
+  ["invoice-shop", "billing.py:2", "The discounted amount is cut off instead of rounded", ["B3"]],
+  ["desk-booking", "src/links.ts:18", "A cancelled booking can be cancelled again through the guest link", ["D5"]],
+  ["desk-booking", "src/links.ts:18", "cancelByLink forgets to check the booking status", ["D5"]],
+  ["invoice-shop", "notes.md:3", "The notes say nothing about reports", []],
+  ["desk-booking", "src/links.ts:18", "cancelByLink forgets that the booking is already cancelled", ["D5"]],
+  ["desk-booking", "src/bookings.ts:44", "moveBooking accepts a room the user does not own: use getRoom", ["D2"]],
 ] as [string, string, string, string[]][]) assert.deepEqual(ids(c, at, title), want, `${c}: ${title}`);
+const gateOnly = score(key("ci-preview").expected, [], undefined, [], [{ fact: "The repository secret DEPLOY_TOKEN is set" }]);
+assert.equal(gateOnly.recall, 0, "a gate does not stand in for a finding in a known file");
 console.log("eval set ok");
 
 // frontmatter: new fields survive the model rewrite; read-only roles cannot write; plugin payload and manifests match

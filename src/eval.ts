@@ -5,7 +5,7 @@
 //                                                                                    record a bug the review missed: a case plus a `miss` lesson
 // case.json: {"expected":[{"id","path","line"}],"notBugs":[{"id","path","line"}]}  (a bare array means expected only)
 // A finding matches by full path and within 3 lines of a line or range it names, when the case gives a line. With "match" (a regex) it matches by its title instead, in the given file if there is one;
-// a release gate that names the problem counts too, because some bugs only show in the running system. summary.json: the code-reviewer's pass summary (findings[].path ends in ":line").
+// a release gate that names the problem counts too when the bug has no path, because some bugs only show in the running system. summary.json: the code-reviewer's pass summary (findings[].path ends in ":line").
 import fs from "node:fs";
 import path from "node:path";
 
@@ -59,7 +59,7 @@ export function score(expected: Expected[], found: Found[], tokens?: number, not
   const matched: string[] = [], missed: string[] = [];
   for (const [b, e] of expected.entries()) {
     if (hit.has(b)) matched.push(e.id);
-    else if (e.match !== undefined && gates.some((g) => new RegExp(e.match as string, "i").test(g.fact))) matched.push(e.id);
+    else if (e.match !== undefined && e.path === undefined && gates.some((g) => new RegExp(e.match as string, "i").test(g.fact))) matched.push(e.id);
     else missed.push(e.id);
   }
   const falseAlarms = notBugs.filter((n) => found.some((f, k) => !used.has(k) && hits(f, n))).map((n) => n.id);

@@ -21,7 +21,7 @@ const known = (counts: Record<string, number>, names: readonly string[]): string
   return [...names.filter((k) => num(counts[k])).map((k) => `${k} ${num(counts[k])}`), ...(other ? [`other ${other}`] : [])].join(", ");
 };
 const VERDICTS = ["approve", "changes needed", "needs human review"]; // as in validate-summary.ts: each installed script stands alone
-const ROLES = ["scouts", "lenses", "verifier", "judge", "implementer", "closingCheck"] as const;
+const ROLES = ["scouts", "lenses", "verifier", "judge", "implementer", "closingCheck", "escalation"] as const;
 const fixedCount = (f: unknown): number => (Array.isArray(f) ? f.length : num(f)); // older summaries stored a count
 
 export function allRuns(root: string): string[] {

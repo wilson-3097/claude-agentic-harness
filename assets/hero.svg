@@ -13,7 +13,7 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#12261
 <rect x="330" y="92" width="240" height="4" rx="2" fill="#0f766e"/>
 <text x="450" y="128" text-anchor="middle" style="font-size:18px;fill:#3d5a51">One command. A crew of agents. Reviews that check themselves.</text>
 <g>
-<rect class="box pulse" x="120" y="156" width="130" height="40" rx="20"/><text class="s" x="185" y="181" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#12261f">scan and size</text>
+<rect class="box pulse" x="120" y="156" width="130" height="40" rx="20"/><text class="s" x="185" y="181" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#12261f">scan and rank</text>
 <rect class="box pulse" x="270" y="156" width="130" height="40" rx="20" style="animation-delay:1.5s"/><text x="335" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">review</text>
 <rect class="box pulse" x="420" y="156" width="130" height="40" rx="20" style="animation-delay:3s"/><text x="485" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">verify and judge</text>
 <rect class="box pulse" x="570" y="156" width="130" height="40" rx="20" style="animation-delay:4.5s"/><text x="635" y="181" text-anchor="middle" style="font-size:14px;font-weight:700">fix and recheck</text>

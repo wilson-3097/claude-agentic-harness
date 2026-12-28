@@ -147,7 +147,8 @@ function main(): void {
     console.log(`\nThese agents already exist and differ: ${clashes.map((f) => path.basename(f.dst, ".md")).join(", ")}.\nRe-run with --force to back them up and replace them (or --dry-run to preview).`);
     process.exit(2);
   }
-  if (dry) { console.log(`\ndry run: would write ${changes.length} agent file(s), nothing changed.`); return; }
+  const retired = project ? [] : RETIRED.map((n) => path.join(reportsBase, "review-reports", n)).filter((p) => fs.existsSync(p)); // a project install shares the user-level folder, which an older user-level install may still use
+  if (dry) { console.log(`\ndry run: would write ${changes.length} agent file(s)${retired.length ? ` and retire ${retired.map((p) => path.basename(p)).join(", ")} (backed up first)` : ""}, nothing changed.`); return; }
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const saved = new Set<string>();
   /** Copies a file this run is about to replace to backups/<top folder>-<stamp>/, so no local edit is ever lost. */
@@ -168,10 +169,7 @@ function main(): void {
     fs.mkdirSync(path.dirname(f.dst), { recursive: true });
     fs.writeFileSync(f.dst, f.data);
   }
-  if (!project) for (const n of RETIRED) { // a project install shares the user-level folder, which an older user-level install may still use
-    const old = path.join(reportsBase, "review-reports", n);
-    if (fs.existsSync(old)) { backUp(old); fs.rmSync(old); console.log(`retired ${n}: reviews have no token budget now. Reinstall any older --project install, which still calls it.`); }
-  }
+  for (const old of retired) { backUp(old); fs.rmSync(old); console.log(`retired ${path.basename(old)}: reviews have no token budget now. Reinstall any older --project install, which still calls it.`); }
   for (const dir of saved) console.log(`backed up the files this replaced to ${dir}`);
   for (const s of ["review-loop"]) if (fs.existsSync(path.join(target, "commands", `${s}.md`))) console.log(`note: an older commands/${s}.md is still there; the ${s} skill replaces it, so you can delete the file.`); // only review-loop was once a command
   console.log(`installed ${changes.length} agent file(s), the ${SKILLS.map((s) => `/${s}`).join(" and ")} skills and the review-reports scripts.\nRestart Claude Code (or open /agents) to load them.`);

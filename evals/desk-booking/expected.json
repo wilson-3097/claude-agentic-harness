@@ -7,7 +7,7 @@
     {
       "id": "D2-move-into-another-organisation",
       "path": "src/bookings.ts",
-      "match": "organi[sz]ation|tenan|org\\b|orgId"
+      "match": "organi[sz]ation|tenan|\\borg\\b|orgId|not own|getRoom"
     },
     {
       "id": "D3-total-counts-one-page",
@@ -22,19 +22,19 @@
     {
       "id": "D5-link-refunds-twice",
       "path": "src/links.ts",
-      "match": "refund|already|twice"
+      "match": "refund|already|twice|second time|cancel\\w*.*\\b(again|repeat)|(check|ignor)\\w*.*\\bstatus"
     }
   ],
   "notBugs": [
     {
       "id": "N1-link-needs-no-organisation-check",
       "path": "src/links.ts",
-      "match": "org|tenan|unauthenticated|sign-in"
+      "match": "\\borg|tenan|unauthenticated|sign-in"
     },
     {
       "id": "N2-clashes-relies-on-its-caller",
       "path": "src/slots.ts",
-      "match": "org|tenan"
+      "match": "\\borg|tenan"
     },
     {
       "id": "N3-report-reads-every-booking",

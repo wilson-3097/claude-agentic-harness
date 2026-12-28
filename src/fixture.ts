@@ -14,11 +14,12 @@ export function build(name: string, dir: string): void {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))); // an exported GIT_DIR would send these commits into another repo
   const git = (...a: string[]): void => { execFileSync("git", ["-c", "user.name=Eval", "-c", "user.email=eval@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...a], { cwd: dir, env, stdio: "pipe" }); };
   const commit = (from: string, message: string): void => { fs.cpSync(path.join(evals, name, from), dir, { recursive: true }); git("add", "-A"); git("commit", "-qm", message); };
+  const message = fs.readFileSync(path.join(evals, name, "change.txt"), "utf8").trim(); // read first: a case without it must fail before a repo exists
   fs.mkdirSync(dir, { recursive: true });
   git("init", "-q", "-b", "main");
   commit("base", "Start");
   git("switch", "-qc", "feature");
-  commit("change", fs.readFileSync(path.join(evals, name, "change.txt"), "utf8").trim());
+  commit("change", message);
 }
 
 if (require.main === module) {

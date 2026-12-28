@@ -1,5 +1,5 @@
 {
-  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. There is no token budget: a review is bounded by its agent, wave and pass caps.",
+  "_help": "Each preset maps an agent to a model. A model is an alias (opus, sonnet, haiku, fable), a full model ID, or \"inherit\" (use the session's model). Edit a preset or pass --config with your own file of the same shape. There is no token budget: a review is bounded by its pass cap and by how many agents run at once.",
   "presets": {
     "standard": {
       "_about": "Default. Only opus, sonnet and haiku. Safe for any plan. A 2-pass loop.",

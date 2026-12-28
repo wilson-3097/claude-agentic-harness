@@ -6,17 +6,17 @@
   },
   {
     "id": "B2-broken-caller",
-    "match": "reports|invoice_summary|caller|required|missing.*argument"
+    "match": "reports\\.py|invoice_summary|missing.*argument|(get_invoice|include_tax).*(caller|argument|signature|required|default|TypeError|break)|(caller|breaks?|required).*(get_invoice|include_tax)"
   },
   {
     "id": "B3-truncating-round",
     "path": "billing.py",
-    "match": "line_total|trunc|round\\b"
+    "match": "line_total|^(?!.*tax).*(trunc|round)"
   },
   {
     "id": "B4-tax-is-a-fraction",
     "path": "billing.py",
-    "match": "apply_tax.*(float|round|fraction|integer|cent)|(float|fraction|unrounded).*tax"
+    "match": "apply_tax.*(float|round|fraction|integer|cent)|(float|fraction|round).*tax|\\btax.*(float|fraction|round|whole cent)"
   },
   {
     "id": "B5-taxed-total-truncated",

@@ -13,7 +13,7 @@ Effort: the main session runs at `high`. Use `/effort xhigh` or `ultrathink` for
 | Find files, grep, list, poll CI, summarise logs | `scout` | haiku |
 | Well-scoped edit with a clear spec: add a flag, bulk rename, apply a known fix, tests, PR text | one `implementer`, then check the diff yourself | sonnet |
 | Root cause in a large or unfamiliar codebase where the search would flood the context, plans and specs, security hunting, judging other agents' output | `researcher` | opus |
-| Finished change, small and ordinary | review the diff inline, then `verify` | main |
+| Finished change, small and ordinary | review the diff inline, with the callers and tests of what changed, then `verify` | main |
 | Finished change that is large (over about 10 files or 300 lines) or risky (sign-in, permissions, tenancy, money, migrations, API contracts, secrets or config, dependencies, CI or deploy) | `code-reviewer`, without waiting to be asked, as a single review that edits nothing | mixed |
 | PR or branch review I ask for | `code-reviewer` only (it runs its own scouts, lenses, verifier, judge, implementer); `/review-loop` for the full loop | mixed |
 | Critique or improve a system, plan or harness | 2-3 `researcher` critics with different lenses -> `implementer` fixes -> critics again; stop at no blocker, max 3 rounds | mixed |

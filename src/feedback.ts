@@ -10,11 +10,18 @@ interface PassSummary {
   status?: Record<string, number>; reported?: number; dropped?: number; questions?: number;
   judge?: { judged?: number; confirmedBug?: number; confirmedPreexisting?: number; refuted?: number; unsure?: number } | null;
   fixed?: number | unknown[]; agentsUsed?: Record<string, number>; executed?: unknown[];
-  tokens?: { limit?: number; used?: number; state?: string; downgrades?: string[]; tiers?: Record<string, number>; byRole?: Record<string, number> };
+  tokens?: { used?: number; tiers?: Record<string, number>; byRole?: Record<string, number> };
 }
 
 export const bucket = (n = 0): string => (n <= 10 ? "1-10" : n <= 30 ? "11-30" : n <= 60 ? "31-60" : "60+");
 const num = (n: unknown): number => (typeof n === "number" && Number.isFinite(n) ? n : 0);
+/** Counts under known names only: a name the agent made up could hold a file or repo name, and this block gets pasted in public. */
+const known = (counts: Record<string, number>, names: readonly string[]): string => {
+  const other = Object.entries(counts).filter(([k]) => !names.includes(k)).reduce((n, [, v]) => n + num(v), 0);
+  return [...names.filter((k) => num(counts[k])).map((k) => `${k} ${num(counts[k])}`), ...(other ? [`other ${other}`] : [])].join(", ");
+};
+const VERDICTS = ["approve", "changes needed", "needs human review"]; // as in validate-summary.ts: each installed script stands alone
+const ROLES = ["scouts", "lenses", "verifier", "judge", "implementer", "closingCheck"] as const;
 const fixedCount = (f: unknown): number => (Array.isArray(f) ? f.length : num(f)); // older summaries stored a count
 
 export function allRuns(root: string): string[] {
@@ -70,13 +77,12 @@ export function metrics(folder: string): string {
     "### Review metrics (anonymous: counts only)",
     `- Passes run: ${sums.length}`,
     `- Files changed: ${bucket(sums[0]?.filesTotal)}`,
-    `- Final verdict: ${last.verdict ?? "unknown"}`,
+    `- Final verdict: ${VERDICTS.includes(last.verdict ?? "") ? last.verdict : "unknown"}`,
     `- Tiers (critical / important / routine): ${["critical", "important", "routine"].map((t) => num(last.tokens?.tiers?.[t])).join(" / ")}`,
-    `- Tokens counted by the harness (subagents): ${num(last.tokens?.used)} of limit ${num(last.tokens?.limit)} (${last.tokens?.state ?? "unknown"})`,
-    `- Model downgrades applied: ${(last.tokens?.downgrades ?? []).length}`,
-    `- Tokens by role: ${Object.entries(last.tokens?.byRole ?? {}).filter(([k]) => ["scouts", "lenses", "verifier", "judge", "implementer"].includes(k)).map(([k, v]) => `${k} ${num(v)}`).join(", ") || "not recorded"}`,
+    `- Tokens counted by the harness (subagents): ${num(last.tokens?.used)}`,
+    `- Tokens by role: ${known(last.tokens?.byRole ?? {}, ROLES) || "not recorded"}`,
     `- Tokens per judge-confirmed bug: ${confirmed ? Math.round(num(last.tokens?.used) / confirmed) : "n/a (none confirmed)"}`,
-    `- Agents spawned: ${Object.entries(agents).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`,
+    `- Agents spawned: ${known(agents, ROLES) || "none"}`,
     `- Files left needs-human at the end: ${num(last.status?.["needs-human"])}`,
     `- Repo checks run: ${(last.executed ?? []).length}`,
     "",

@@ -4,7 +4,7 @@
 //   node eval.js escape <repo-report-folder> <branch-or-PR> "<lesson>" --match "<regex>" [--path file[:line]] [--area A]
 //                                                                                    record a bug the review missed: a case plus a `miss` lesson
 // case.json: {"expected":[{"id","path","line"}],"notBugs":[{"id","path","line"}]}  (a bare array means expected only)
-// A finding matches by full path and within 3 lines when a line is given. With "match" (a regex) it matches by its title instead, in the given file if there is one;
+// A finding matches by full path and within 3 lines of a line or range it names, when the case gives a line. With "match" (a regex) it matches by its title instead, in the given file if there is one;
 // a release gate that names the problem counts too, because some bugs only show in the running system. summary.json: the code-reviewer's pass summary (findings[].path ends in ":line").
 import fs from "node:fs";
 import path from "node:path";
@@ -15,6 +15,21 @@ export interface Gate { fact: string }
 export interface Case { expected: Expected[]; notBugs: Expected[] }
 export interface Score { recall: number; precision: number; matched: string[]; missed: string[]; extra: string[]; falseAlarms: string[]; tokensPerMatch?: number }
 
+interface Place { file: string; lines: [number, number][] }
+/** Every place a finding names. Reviewers write `a.ts:10`, but also `a.ts:10-20, 45`, `a.ts:~7` and `a.ts:3; b.ts:9`. */
+export function places(p: string): Place[] {
+  const out: Place[] = [];
+  for (const m of p.matchAll(/([^\s:;,`+]+\.[A-Za-z]\w*)(?::(~?\d+(?:-\d+)?(?:\s*,\s*~?\d+(?:-\d+)?(?![\w.\/-]))*))?/g)) {
+    const file = (m[1] as string).replace(/^\((?!.*\))/, "").replace(/^\.\//, "");
+    const lines = [...(m[2] ?? "").matchAll(/(\d+)(?:-(\d+))?/g)].map((r): [number, number] => [Number(r[1]), Number(r[2] ?? r[1])]);
+    out.push({ file, lines });
+  }
+  if (out.length) return out;
+  const [file, line] = split(p); // a name with no extension, such as Dockerfile:3
+  return [{ file, lines: line === undefined ? [] : [[line, line]] }];
+}
+const NEAR = 3; // a finding may point this many lines away from the known bug
+
 const split = (p: string): [string, number | undefined] => {
   const m = /^(.*?)(?::(\d+))?(?:-\d+)?$/.exec(p.trim());
   return [(m?.[1] ?? p).replace(/^\.\//, ""), m?.[2] ? Number(m[2]) : undefined];
@@ -22,9 +37,10 @@ const split = (p: string): [string, number | undefined] => {
 const samePath = (found: string, expected: string): boolean => found === expected || found.endsWith("/" + expected);
 
 const hits = (f: Found, e: Expected): boolean => {
-  const [file, line] = split(f.path);
-  if (e.match !== undefined) return new RegExp(e.match, "i").test(f.title ?? "") && (e.path === undefined || samePath(file, e.path));
-  return e.path !== undefined && samePath(file, e.path) && (e.line === undefined || (line !== undefined && Math.abs(line - e.line) <= 3));
+  const at = e.path === undefined ? [] : places(f.path).filter((p) => samePath(p.file, e.path as string));
+  if (e.match !== undefined) return new RegExp(e.match, "i").test(f.title ?? "") && (e.path === undefined || at.length > 0);
+  const line = e.line;
+  return at.some((p) => line === undefined || p.lines.some(([from, to]) => line >= from - NEAR && line <= to + NEAR));
 };
 
 export function score(expected: Expected[], found: Found[], tokens?: number, notBugs: Expected[] = [], gates: Gate[] = []): Score {

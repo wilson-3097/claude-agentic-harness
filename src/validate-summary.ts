@@ -27,7 +27,7 @@ export function validate(s: unknown): string[] {
   const t = s.tokens;
   if (!isObj(t)) errs.push("tokens must be an object");
   else {
-    for (const k of ["limit", "used"]) if (!isNum(t[k])) errs.push(`tokens.${k} must be a number`);
+    if (!isNum(t.used)) errs.push("tokens.used must be a number");
     for (const g of ["tiers", "byRole"]) {
       const m = t[g];
       if (m !== undefined && (!isObj(m) || !Object.values(m).every(isNum))) errs.push(`tokens.${g} must map names to numbers`);

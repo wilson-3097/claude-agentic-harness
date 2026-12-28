@@ -1,5 +1,5 @@
 {
-  "_about": "The live ~/.claude install: max preset, but judge on opus, 2 passes, 1.5M token ceiling. Values read from the installed agents and review-reports/budget.json. Use: node dist/install.js --config local.json [--check]",
+  "_about": "The live ~/.claude install: max preset, but judge on opus and 2 passes. Use: node dist/install.js --config local.json [--check]",
   "models": {
     "code-reviewer": "opus",
     "review-scout": "haiku",
@@ -15,19 +15,5 @@
   "securityLensModel": "opus",
   "securityEscalationAgent": "security-auditor",
   "passes": 2,
-  "lessonsCap": 100,
-  "tokenBudget": {
-    "base": 150000,
-    "perCritical": 70000,
-    "perImportant": 30000,
-    "perRoutine": 3000,
-    "maxLimit": 1500000,
-    "steps": 4,
-    "loopFactor": 0.6,
-    "complexity": {
-      "low": 0.8,
-      "normal": 1,
-      "high": 1.3
-    }
-  }
+  "lessonsCap": 100
 }

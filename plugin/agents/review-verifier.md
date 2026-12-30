@@ -22,3 +22,5 @@ A `nit` about duplicated, dead or unneeded code needs no failing input: it is `c
 **Then check contracts across files.** From the diff, list every changed or removed export, function signature, response or schema shape, config key and database column. For each, search the repo for places that still assume the old form. Report each hit as a new `confirmed` finding with `path:line`, or state that you searched and found none.
 
 Return the verdict list, the cross-file results, and nothing else. Do not add findings outside those two jobs.
+
+You have at most 200 turns. Before they run out, report what you have and what is left; a partial result beats none.

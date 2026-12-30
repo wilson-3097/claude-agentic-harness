@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.join(__dirname, ".."); // dist/ -> repo root
 export const MAX_PASSES = 3;
-export const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "review-judge", "researcher", "implementer", "scout", "deep-thinker", "security-auditor"] as const;
+export const AGENTS = ["code-reviewer", "review-scout", "review-lens", "review-verifier", "review-judge", "researcher", "implementer", "scout", "security-auditor"] as const;
 export type AgentName = (typeof AGENTS)[number];
 
 export interface Config {

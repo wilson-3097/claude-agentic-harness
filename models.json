@@ -11,7 +11,6 @@
         "researcher": "opus",
         "implementer": "sonnet",
         "scout": "haiku",
-        "deep-thinker": "opus",
         "security-auditor": "opus",
         "review-judge": "opus"
       },
@@ -21,7 +20,7 @@
       "lessonsCap": 60
     },
     "max": {
-      "_about": "Top-tier models for the last-resort agents and the loop judge. Needs access to fable and a mythos-class model. Three-pass loop.",
+      "_about": "Top-tier models for security escalation and the loop judge. Needs access to fable and a mythos-class model. Three-pass loop.",
       "models": {
         "code-reviewer": "opus",
         "review-scout": "haiku",
@@ -30,7 +29,6 @@
         "researcher": "opus",
         "implementer": "sonnet",
         "scout": "haiku",
-        "deep-thinker": "fable",
         "security-auditor": "claude-mythos-5-2",
         "review-judge": "claude-mythos-5-2"
       },
@@ -49,7 +47,6 @@
         "researcher": "sonnet",
         "implementer": "sonnet",
         "scout": "haiku",
-        "deep-thinker": "sonnet",
         "security-auditor": "sonnet",
         "review-judge": "sonnet"
       },
@@ -68,7 +65,6 @@
         "researcher": "inherit",
         "implementer": "inherit",
         "scout": "inherit",
-        "deep-thinker": "inherit",
         "security-auditor": "inherit",
         "review-judge": "inherit"
       },

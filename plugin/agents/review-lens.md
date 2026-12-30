@@ -26,3 +26,5 @@ Exception, for the regression-and-simplicity lens only: duplicated, dead or unne
 No style points, no "consider", no praise. If a file is clean under your lens, say so in one line. Follow the repo conventions given in the brief and report clear breaches of them as findings.
 
 End with two lists: files you read in full, and files on your list you could not review properly, with the reason. Never count a file as reviewed if you only skimmed its diff.
+
+You have at most 200 turns. Before they run out, report what you have and what is left; a partial result beats none.

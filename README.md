@@ -31,7 +31,7 @@ The harness follows Anthropic's own `.claude` layout: one file per agent, a skil
 
 ```text
 this repo                              what gets installed (~/.claude, or .claude with --project)
-agents/<name>.md      10 agents    ->  agents/<name>.md        model, tools, turn limit, effort
+agents/<name>.md      9 agents     ->  agents/<name>.md        model, tools, turn limit, effort
 skills/review-loop/SKILL.md        ->  skills/review-loop/SKILL.md   loads only when you invoke it
 skills/verify-checklist/SKILL.md   ->  skills/verify-checklist/SKILL.md   one checklist per repo (feature, neighbours, gates), result and version seen per item; model can invoke it
 commands/review-feedback.md        ->  commands/review-feedback.md
@@ -43,7 +43,7 @@ models.json           presets      ->  rendered into the files (standard, budget
 | Traditional way | This structure |
 |---|---|
 | One pasted prompt or one big `CLAUDE.md` does every role | One file per role. Each agent sets its own `model`, `tools`, `disallowedTools`, `maxTurns` and `effort` in frontmatter, so you tune or swap one role without touching the rest |
-| Review rules sit in always-loaded context | The `review-loop` skill loads only when you invoke it (`disable-model-invocation: true`); the review agents, `scout`, `deep-thinker` and `security-auditor` set `omitClaudeMd`, so they do not load your `CLAUDE.md` |
+| Review rules sit in always-loaded context | The `review-loop` skill loads only when you invoke it (`disable-model-invocation: true`); the review agents, `scout` and `security-auditor` set `omitClaudeMd`, so they do not load your `CLAUDE.md` |
 | Nothing stops the reviewer editing your code | Reviewers are read-only by file: scout, lens and verifier forbid `Write` and `Edit`, the judge forbids `Edit`. Only the `implementer` edits |
 | Copy and paste to share it, then drift | Plugin: two commands install agents and skills, one update path |
 | One model for everything | Presets in `models.json` are rendered into each file: `standard`, `budget`, `max`, `inherit` |
@@ -113,11 +113,11 @@ You call one agent. The rest are spawned for you, each on the cheapest model tha
 | `scout` | find files, grep, summarise logs | haiku |
 | `implementer` | build a defined task, run tests | sonnet |
 | `researcher` | brainstorm, plan, research, root-cause | opus |
-| `deep-thinker`, `security-auditor` | last resort for one hard call | opus (`max`: fable; see below) |
+| `security-auditor` | one decisive security verdict | opus (`max`: mythos; see below) |
 
-Effort is set per agent in its frontmatter: `low` for `scout` and `review-scout`; `medium` for `implementer` and `review-lens`; `high` for `code-reviewer`, `researcher`, `deep-thinker`, `security-auditor`, `review-verifier` and `review-judge`. `security-auditor` runs on fable unless you have Mythos access: the `max` preset names `mythos`, which needs Cyber Verification Program access.
+Effort is set per agent in its frontmatter: `low` for `scout` and `review-scout`; `medium` for `implementer` and `review-lens`; `high` for `code-reviewer`, `researcher`, `security-auditor`, `review-verifier` and `review-judge`. Each agent is told its turn limit, so it returns a partial result instead of being cut off. For `security-auditor` the `max` preset names `mythos`, which needs Cyber Verification Program access.
 
-Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) is inline first: Claude does the work itself and delegates only for parallel independent work, noisy reads that would flood the context, a fresh-context review, or a well-scoped task a cheaper model can do. When a check or result fails it escalates one tier, never up front. A finished change that is large or risky gets a single `code-reviewer` pass without you asking; a small one is reviewed inline, because a plain review finds the same bugs there for less. The escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met. If you name an agent, it uses that one:
+Not just reviews. The routing rules file (`~/.claude/rules/routing.md`, written by default at install) is inline first: Claude does the work itself and delegates only for parallel independent work, noisy reads that would flood the context, a fresh-context review, or a well-scoped task a cheaper model can do. For lookups and edits it moves up a tier when a check or result fails; architecture and open research start on the strongest model, with one agent designing from the goal alone before anyone compares it with the existing code. A finished change that is large or risky gets a single `code-reviewer` pass without you asking; a small one is reviewed inline, because a plain review finds the same bugs there for less. The `security-auditor` row applies once its trigger is met. If you name an agent, it uses that one:
 
 ```bash
 node dist/install.js --no-routing   # rules/routing.md is written by default; this skips it

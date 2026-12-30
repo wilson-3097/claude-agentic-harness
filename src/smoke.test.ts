@@ -330,8 +330,8 @@ assert.deepEqual([lc.models["review-judge"], lc.passes], ["opus", 2]);
 assert.ok(!/\b(3 passes|4th|or 4)\b/.test(render("code-reviewer", lc, "/x").split("---\n").slice(2).join("")), "no hardcoded pass cap");
 assert.match(render("code-reviewer", loadConfig({ preset: "max" }), "/x"), /At most 3 passes/); // from the placeholder
 assert.match(render("code-reviewer", lc, "/x"), /^description: .*pass count up to 3\./m);
-for (const a of ["scout", "deep-thinker", "security-auditor"] as const) assert.match(fm(a), /^omitClaudeMd: true$/m);
-for (const a of ["deep-thinker", "security-auditor"] as const) assert.match(fm(a), /^effort: high$/m);
+for (const a of ["scout", "security-auditor"] as const) assert.match(fm(a), /^omitClaudeMd: true$/m);
+for (const a of ["security-auditor"] as const) assert.match(fm(a), /^effort: high$/m);
 assert.ok(!/bulk renames/.test(fm("scout")), "scout cannot edit, so no renames");
 import { validate } from "./validate-summary";
 const goodSum = { pass: 1, verdict: "approve", filesTotal: 3, reported: 0, dropped: 0, findings: [], judge: null, fixed: [], tokens: { used: 5, tiers: { critical: 1 }, byRole: { lenses: 2 } } };

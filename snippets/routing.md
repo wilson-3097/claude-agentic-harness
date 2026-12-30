@@ -2,10 +2,10 @@
 # Routing: inline first, delegate on purpose
 
 Default: do the work inline in the main session. If I name an agent or model, use that.
-Escalation rows (`deep-thinker`, `security-auditor`) are mandatory once their trigger is met; inline-first never overrides them.
+The `security-auditor` row applies once its trigger is met, even though the default is inline.
 Delegate ONLY for: parallel independent work, noisy reads that would flood the context, fresh-context review, or a well-scoped task a cheaper model can do. A subagent does not give a better answer by itself.
 
-Effort: the main session runs at `high`. Use `/effort xhigh` or `ultrathink` for subtle bugs and hard design. `max` only for hard unattended problems.
+Effort: run the main session at `high` (set it for each model you use). Use `/effort xhigh` or `ultrathink` for subtle bugs and hard design. `max` only for hard unattended problems.
 
 | Task | Run this | Model |
 |---|---|---|
@@ -17,13 +17,14 @@ Effort: the main session runs at `high`. Use `/effort xhigh` or `ultrathink` for
 | Finished change that is large (over about 10 files or 300 lines) or risky (sign-in, permissions, tenancy, money, migrations, API contracts, secrets or config, dependencies, CI or deploy) | `code-reviewer`, without waiting to be asked, as a single review that edits nothing | mixed |
 | PR or branch review I ask for | `code-reviewer` only (it runs its own scouts, lenses, verifier, judge, implementer); `/review-loop` for the full loop | mixed |
 | Critique or improve a system, plan or harness | 2-3 `researcher` critics with different lenses -> `implementer` fixes -> critics again; stop at no blocker, max 3 rounds | mixed |
-| Hard design call or bug that `researcher` or the main session could not settle; a higher-model judge (one fresh `deep-thinker` per judging step) | `deep-thinker` | fable |
-| Disputed or low-confidence security verdict after `researcher` | `security-auditor` | fable |
+| Architecture, system design or open research | the `think-bigger` approach if you have that skill: one `researcher` designs from the goal alone, one maps what exists | opus |
+| Hard design call or bug that `researcher` or the main session could not settle; a second judge | one fresh `researcher` at effort `xhigh`, or `ultrathink` inline | opus |
+| Disputed or low-confidence security verdict after `researcher` | `security-auditor` | opus |
 
 Rules:
-- Skills and the harness split the work: a skill such as `superpowers:brainstorming`, `grilling` or `superpowers:writing-plans` shapes it, the table above says who builds it, and `code-reviewer` reviews it in place of `superpowers:requesting-code-review`. Before a change to runtime behaviour is called ready to merge or release, run `verify-checklist`.
-- Escalate one tier only when a check or result fails, never up front and never by retrying the same tier. Say in one line why the lower tier was not enough.
-- `deep-thinker` and `security-auditor` run one at a time, never in a fan-out.
+- Skills and the harness split the work: a brainstorming, grilling or planning skill shapes it, the table above says who builds it, and `code-reviewer` reviews it in place of any skill that asks for a review. Before a change to runtime behaviour is called ready to merge or release, run `verify-checklist`.
+- For lookups and edits, move up a tier when a check or result fails. For hard design, start with the strongest model you have. Never retry the same tier unchanged.
+- `security-auditor` runs one at a time, never in a fan-out.
 - Security-sensitive code (shield rules, auth, tenancy) is written by `implementer` and reviewed by `researcher`.
 - Caps: development up to 10 subagents; at most 10 run at once, queue the rest. `code-reviewer` sets its own fan-out.
 - Unattended runs (`claude -p`, scripts, loops) have a done condition and set `--max-turns`, so that a stuck run ends. No token or dollar limit.

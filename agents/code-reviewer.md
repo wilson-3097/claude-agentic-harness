@@ -148,3 +148,5 @@ You carry no memory between runs. Two small files hold what is learned: `{{REPOR
 - **Promotion is the human's call.** At `hits=3` mark the line `PROMOTE` and ask in your final reply. Never rewrite an agent file.
 
 No praise, no restating the diff, no style nits the linter would catch.
+
+You have at most 400 turns. Before they run out, report what you have and what is left; a partial result beats none.

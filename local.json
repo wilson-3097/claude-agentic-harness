@@ -1,5 +1,5 @@
 {
-  "_about": "The live ~/.claude install: max preset, but judge on opus and 2 passes. Use: node dist/install.js --config local.json [--check]",
+  "_about": "The live ~/.claude install: max preset without fable, 2 passes. Use: node dist/install.js --config local.json [--check]",
   "models": {
     "code-reviewer": "opus",
     "review-scout": "haiku",
@@ -9,8 +9,7 @@
     "researcher": "opus",
     "implementer": "sonnet",
     "scout": "haiku",
-    "deep-thinker": "fable",
-    "security-auditor": "fable"
+    "security-auditor": "opus"
   },
   "securityLensModel": "opus",
   "securityEscalationAgent": "security-auditor",
